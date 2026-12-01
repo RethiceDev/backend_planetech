@@ -42,8 +42,8 @@ class DechargeController extends Controller
 
         $validated = $request->validate([
             // Informations du bénéficiaire
-            'nom' => ['required', 'string', 'max:255'],
-            'role' => ['required', 'string', 'max:255'],
+            'nom' => ['nullable', 'string', 'max:255'],
+            'role' => ['nullable', 'string', 'max:255'],
             'entreprise' => ['nullable', 'string', 'max:255'],
             'numero' => ['required', 'string', 'max:50'],
 
@@ -143,7 +143,6 @@ class DechargeController extends Controller
             ],
 
             'materiels.*.etat' => [
-                'required_if:type,materiel',
                 'nullable',
                 'in:neuf,partiellement_utilise,vieux,defectueux',
             ],

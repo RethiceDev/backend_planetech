@@ -287,7 +287,7 @@
 
                                 <div class="min-w-0">
                                     <label for="role" class="block text-xs font-semibold text-slate-600 mb-1.5">
-                                        Rôle *
+                                        Rôle
                                     </label>
 
                                     <input
@@ -296,7 +296,6 @@
                                         name="role"
                                         value="{{ old('role') }}"
                                         placeholder="Ex. : Employé, Prestataire"
-                                        required
                                         maxlength="255"
                                         class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm"
                                     >
@@ -612,19 +611,21 @@
 
                                         <div class="min-w-0 lg:col-span-3">
                                             <label for="materiel-etat-0" class="block text-xs font-semibold text-slate-600 mb-1.5">
-                                                État *
+                                                État
                                             </label>
                                             <select
-                                                id="materiel-etat-0"
-                                                name="materiels[0][etat]"
-                                                required
-                                                class="w-full min-w-0 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm"
-                                            >
-                                                <option value="neuf" {{ old('materiels.0.etat', 'neuf') === 'neuf' ? 'selected' : '' }}>Neuf</option>
-                                                <option value="partiellement_utilise" {{ old('materiels.0.etat') === 'partiellement_utilise' ? 'selected' : '' }}>Partiellement utilisé</option>
-                                                <option value="vieux" {{ old('materiels.0.etat') === 'vieux' ? 'selected' : '' }}>Vieux</option>
-                                                <option value="defectueux" {{ old('materiels.0.etat') === 'defectueux' ? 'selected' : '' }}>Défectueux</option>
-                                            </select>
+    id="materiel-etat-0"
+    name="materiels[0][etat]"
+    class="w-full min-w-0 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm"
+>
+    <option value="" {{ old('materiels.0.etat') === null || old('materiels.0.etat') === '' ? 'selected' : '' }}>
+        Choisissez une option
+    </option>
+    <option value="neuf" {{ old('materiels.0.etat') === 'neuf' ? 'selected' : '' }}>Neuf</option>
+    <option value="partiellement_utilise" {{ old('materiels.0.etat') === 'partiellement_utilise' ? 'selected' : '' }}>Partiellement utilisé</option>
+    <option value="vieux" {{ old('materiels.0.etat') === 'vieux' ? 'selected' : '' }}>Vieux</option>
+    <option value="defectueux" {{ old('materiels.0.etat') === 'defectueux' ? 'selected' : '' }}>Défectueux</option>
+</select>
                                         </div>
 
                                     </div>
@@ -1060,15 +1061,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
             <div class="min-w-0 lg:col-span-2">
                 <label for="materiel-etat-${index}" class="block text-xs font-semibold text-slate-600 mb-1.5">
-                    État *
+                    État
                 </label>
 
                 <select
                     id="materiel-etat-${index}"
                     name="materiels[${index}][etat]"
-                    required
                     class="w-full min-w-0 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm"
                 >
+                <option value="" selected>Choisissez une option</option>
                     <option value="neuf">Neuf</option>
                     <option value="partiellement_utilise">Partiellement utilisé</option>
                     <option value="vieux">Vieux</option>

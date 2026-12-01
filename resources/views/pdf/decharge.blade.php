@@ -20,8 +20,6 @@
     $lieu       = config('decharge.lieu');
 
     // ---- Remise d'argent : salaire ou autre motif ? ----
-    // Détection par mots-clés dans le motif (sans accents, insensible à la casse).
-    // Si vous avez un champ dédié (ex. $decharge->categorie === 'salaire'), remplacez cette condition.
     $estSalaire = false;
     if ($decharge->type === 'argent') {
         $motifNormalise = Str::lower(Str::ascii((string) $decharge->motif));
@@ -47,22 +45,31 @@
     $nbTotal = (int) $decharge->items->sum('quantite');
     $pluriel = $nbTotal > 1;
 
-    // ---- Coordonnées : téléphone et e-mail facultatifs ----
-    $contactParts = [];
-    if (!empty($decharge->numero)) {
-        $contactParts[] = 'joignable au <strong>' . e($decharge->numero) . '</strong>';
+    // ---- Rôle, entreprise et coordonnées facultatifs du bénéficiaire ----
+    $qualiteParts = [];
+    if (!empty(trim((string) $decharge->role))) {
+        $qualiteParts[] = 'agissant en qualité de <strong>' . e(trim($decharge->role)) . '</strong>';
     }
-    if (!empty($decharge->email)) {
-        $contactParts[] = (empty($contactParts) ? 'joignable à' : 'et à')
-            . ' l\'adresse électronique <strong>' . e($decharge->email) . '</strong>';
+    if (!empty(trim((string) $decharge->entreprise))) {
+        $qualiteParts[] = (empty($qualiteParts) ? 'au sein de ' : 'au sein de ')
+            . '<strong>' . e(trim($decharge->entreprise)) . '</strong>';
     }
-    $contact = implode(' ', $contactParts);
+    $qualiteTxt = !empty($qualiteParts) ? ', ' . implode(' ', $qualiteParts) : '';
 
-    // Morceaux de phrase du préambule (construits ici pour éviter des directives Blade collées)
-    $contactTxt    = $contact !== '' ? ', ' . $contact : '';
-    $entrepriseTxt = !empty($decharge->entreprise)
-        ? ' au sein de <strong>' . e($decharge->entreprise) . '</strong>'
-        : '';
+    $contactParts = [];
+    if (!empty(trim((string) $decharge->numero))) {
+        $contactParts[] = 'joignable au <strong>' . e(trim($decharge->numero)) . '</strong>';
+    }
+    if (!empty(trim((string) $decharge->email))) {
+        $contactParts[] = (empty($contactParts) ? 'joignable à' : 'et à')
+            . ' l\'adresse électronique <strong>' . e(trim($decharge->email)) . '</strong>';
+    }
+    $contactTxt = !empty($contactParts) ? ', ' . implode(' ', $contactParts) : '';
+
+    // Société réceptrice dans la section matériel (repli sur PLANETECH SARL si entreprise non renseignée)
+    $societeMateriel = !empty(trim((string) $decharge->entreprise))
+        ? '<strong>' . e(trim($decharge->entreprise)) . '</strong>'
+        : '<strong>PLANETECH SARL</strong>';
 
     // ---- Partie qui signe à droite ----
     $partieDroite = $decharge->type === 'materiel'
@@ -96,6 +103,8 @@
         table.list { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
         table.list th { background: #1b4d3e; color: #ffffff; padding: 6px; text-align: left; font-size: 10.5px; border: 1px solid #1b4d3e; }
         table.list td { border: 1px solid #cbd5e1; padding: 6px; font-size: 10.5px; }
+
+        .engagement-paiement { border-left: 3px solid #1b4d3e; background: #f8fafc; padding: 8px 12px; margin: 10px 0 12px; }
 
         .conclusion { margin-top: 16px; }
 
@@ -135,8 +144,7 @@
 
     {{-- ===================== PRÉAMBULE (commun) ===================== --}}
     <p class="texte">
-        Je soussigné(e), <strong>{{ $decharge->nom }}</strong>,
-        agissant en qualité de <strong>{{ $decharge->role }}</strong>{!! $entrepriseTxt !!}{!! $contactTxt !!},
+        Je soussigné(e), <strong>{{ $decharge->nom }}</strong>{!! $qualiteTxt !!}{!! $contactTxt !!},
         reconnais et déclare par la présente ce qui suit :
     </p>
 
@@ -188,9 +196,9 @@
             @if(!empty($decharge->fournisseur_entreprise))
                 (représentant l'entreprise <strong>{{ $decharge->fournisseur_entreprise }}</strong>)
             @endif
-            , ce jour, par la société <strong>{{ $decharge->entreprise }}</strong>,
+            , ce jour, par {!! $societeMateriel !!},
             {{ $pluriel ? 'les matériels et/ou documents désignés' : 'le matériel ou document désigné' }}
-            ci-après, dans l'état indiqué pour chacun :
+            ci-après, selon les informations indiquées :
         </p>
 
         <table class="list">
@@ -204,23 +212,35 @@
             </thead>
             <tbody>
                 @foreach($decharge->items as $i => $item)
+                    @php
+                        $etatLibelle = !empty($item->etat)
+                            ? ($etats[$item->etat] ?? ucfirst(str_replace('_', ' ', $item->etat)))
+                            : '—';
+                    @endphp
                     <tr>
                         <td style="text-align:center;">{{ $i + 1 }}</td>
                         <td>{{ $item->designation }}</td>
                         <td style="text-align:center;">{{ $item->quantite }}</td>
-                        <td>{{ $etats[$item->etat] ?? ucfirst(str_replace('_', ' ', $item->etat)) }}</td>
+                        <td>{{ $etatLibelle }}</td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
 
+        <p class="texte engagement-paiement">
+            <strong>Engagement de paiement :</strong> Les parties conviennent que le règlement des sommes dues au titre
+            {{ $pluriel ? 'des matériels et/ou documents listés' : 'du matériel ou document listé' }} ci-dessus
+            interviendra selon les modalités et échéances convenues entre elles, sous réserve de conformité
+            et de validation des pièces justificatives correspondantes.
+        </p>
+
         <p class="texte">
-            La société <strong>{{ $decharge->entreprise }}</strong> reconnaît {{ $pluriel ? 'les avoir reçus' : 'l\'avoir reçu' }} en l'état mentionné ci-dessus
+            {!! $societeMateriel !!} reconnaît {{ $pluriel ? 'les avoir reçus' : 'l\'avoir reçu' }}
             et s'engage à {{ $pluriel ? 'les' : 'le' }} traiter selon les termes de la convention d'intervention ou de dépôt convenue.
         </p>
 
         <p class="texte">
-            La présente décharge atteste de la réception effective par <strong>{{ $decharge->entreprise }}</strong>
+            La présente décharge atteste de la réception effective par {!! $societeMateriel !!}
             {{ $pluriel ? 'des éléments listés' : 'de l\'élément listé' }} ci-dessus à la date mentionnée.
         </p>
 

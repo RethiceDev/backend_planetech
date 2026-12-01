@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('decharge_id')->constrained('decharges')->onDelete('cascade');
             $table->string('designation');
             $table->integer('quantite');
-            $table->enum('etat', ['neuf', 'partiellement_utilise', 'vieux', 'defectueux']);
+            $table->enum('etat', ['neuf', 'partiellement_utilise', 'vieux', 'defectueux'])->nullable();
             $table->timestamps();
         });
     }
