@@ -320,13 +320,13 @@
                         </div>
 
                         <div class="overflow-x-auto">
-                            <table class="w-full text-sm">
+                           <table class="w-full text-sm">
                                 <thead class="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-muted">
                                     <tr>
                                         <th class="px-6 py-3.5">Date</th>
                                         <th class="px-6 py-3.5">Statut</th>
                                         <th class="px-6 py-3.5">Arrivée</th>
-                                        <th class="px-6 py-3.5">Départ</th>
+                                        <th class="px-6 py-3.5">Poste</th>
                                         <th class="px-6 py-3.5">Méthode</th>
                                     </tr>
                                 </thead>
@@ -348,7 +348,7 @@
                                                 @endif
                                             </td>
                                             <td class="px-6 py-3.5 tabular-nums text-slate-700">{{ $item->check_in_at?->format('H:i') ?? '—' }}</td>
-                                            <td class="px-6 py-3.5 tabular-nums text-slate-700">{{ $item->check_out_at?->format('H:i') ?? '—' }}</td>
+                                            <td class="px-6 py-3.5 text-slate-700">{{ $item->user?->poste ?? $item->poste ?? '—' }}</td>
                                             <td class="px-6 py-3.5 text-slate-600">
                                                 {{ $methods[$item->check_in_method] ?? $item->check_in_method }}
                                                 @if ($item->check_out_method && ($methods[$item->check_out_method] ?? $item->check_out_method) !== ($methods[$item->check_in_method] ?? $item->check_in_method))
