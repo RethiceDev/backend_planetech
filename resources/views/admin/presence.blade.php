@@ -171,7 +171,7 @@
                         {{-- 1. Employé --}}
                         <div class="lg:col-span-4">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-emp">
-                                1. Employé
+1. Employé
                             </label>
                             <select id="f-emp" name="employee_id" onchange="this.form.submit()"
                                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
@@ -187,7 +187,7 @@
                         {{-- 2. Date du jour --}}
                         <div class="lg:col-span-3">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-date">
-                                2. Date (feuille du jour)
+2. Date (feuille du jour)
                             </label>
                             <input id="f-date" type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
@@ -196,7 +196,7 @@
                         {{-- 3. Mois pour l'historique --}}
                         <div class="lg:col-span-3">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-month">
-                                3. Mois (bilan individuel)
+3. Mois (bilan individuel)
                             </label>
                             <input id="f-month" type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
@@ -313,14 +313,14 @@
                                 </h2>
                                 <p class="text-xs text-slate-muted mt-0.5">
                                     {{ $monthlySummary['days_present'] }} jour(s) pointé(s)
-                                    • {{ $monthlySummary['days_ontime'] }} à l'heure
-                                    • {{ $monthlySummary['days_late'] }} en retard
+- {{ $monthlySummary['days_ontime'] }} à l'heure
+- {{ $monthlySummary['days_late'] }} en retard
                                 </p>
                             </div>
                         </div>
 
                         <div class="overflow-x-auto">
-                           <table class="w-full text-sm">
+                            <table class="w-full text-sm">
                                 <thead class="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-muted">
                                     <tr>
                                         <th class="px-6 py-3.5">Date</th>
@@ -348,7 +348,7 @@
                                                 @endif
                                             </td>
                                             <td class="px-6 py-3.5 tabular-nums text-slate-700">{{ $item->check_in_at?->format('H:i') ?? '—' }}</td>
-                                            <td class="px-6 py-3.5 text-slate-700">{{ $item->user?->poste ?? $item->poste ?? '—' }}</td>
+                                            <td class="px-6 py-3.5 text-slate-700">{{ $item->user?->poste ?? $selectedEmployee->poste ?? '—' }}</td>
                                             <td class="px-6 py-3.5 text-slate-600">
                                                 {{ $methods[$item->check_in_method] ?? $item->check_in_method }}
                                                 @if ($item->check_out_method && ($methods[$item->check_out_method] ?? $item->check_out_method) !== ($methods[$item->check_in_method] ?? $item->check_in_method))
