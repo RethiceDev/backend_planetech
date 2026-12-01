@@ -93,8 +93,6 @@
                             <i data-lucide="qr-code" class="w-4 h-4"></i>
                             Ouvrir la borne
                         </a>
-
-
                     </div>
                 </div>
 
@@ -171,7 +169,7 @@
                         {{-- 1. Employé --}}
                         <div class="lg:col-span-4">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-emp">
-1. Employé
+                                1. Employé
                             </label>
                             <select id="f-emp" name="employee_id" onchange="this.form.submit()"
                                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
@@ -187,7 +185,7 @@
                         {{-- 2. Date du jour --}}
                         <div class="lg:col-span-3">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-date">
-2. Date (feuille du jour)
+                                2. Date (feuille du jour)
                             </label>
                             <input id="f-date" type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
@@ -196,7 +194,7 @@
                         {{-- 3. Mois pour l'historique --}}
                         <div class="lg:col-span-3">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-month">
-3. Mois (bilan individuel)
+                                3. Mois (bilan individuel)
                             </label>
                             <input id="f-month" type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
@@ -244,6 +242,7 @@
                                 <tr>
                                     <th class="px-6 py-3.5">Employé</th>
                                     <th class="px-6 py-3.5">Matricule</th>
+                                    <th class="px-6 py-3.5">Poste</th>
                                     <th class="px-6 py-3.5">Statut</th>
                                     <th class="px-6 py-3.5">Arrivée</th>
                                     <th class="px-6 py-3.5">Départ</th>
@@ -259,6 +258,7 @@
                                     <tr class="hover:bg-gray-50/70 transition">
                                         <td class="px-6 py-3.5 font-semibold text-slate-900">{{ $fullName }}</td>
                                         <td class="px-6 py-3.5 font-mono text-xs text-slate-600">{{ $row['user']->matricule ?? '—' }}</td>
+                                        <td class="px-6 py-3.5 text-slate-700">{{ $row['user']->poste ?? '—' }}</td>
                                         <td class="px-6 py-3.5">
                                             @if (! $a)
                                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-red-100 text-red-700 text-xs font-semibold">
@@ -289,7 +289,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="6" class="px-6 py-10 text-center text-slate-muted">
+                                        <td colspan="7" class="px-6 py-10 text-center text-slate-muted">
                                             Aucun employé enregistré.
                                         </td>
                                     </tr>
@@ -313,8 +313,8 @@
                                 </h2>
                                 <p class="text-xs text-slate-muted mt-0.5">
                                     {{ $monthlySummary['days_present'] }} jour(s) pointé(s)
-- {{ $monthlySummary['days_ontime'] }} à l'heure
-- {{ $monthlySummary['days_late'] }} en retard
+                                    - {{ $monthlySummary['days_ontime'] }} à l'heure
+                                    - {{ $monthlySummary['days_late'] }} en retard
                                 </p>
                             </div>
                         </div>
