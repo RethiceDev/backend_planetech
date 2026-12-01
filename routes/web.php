@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\PresenceController;
 
 // Controllers
 use App\Http\Controllers\AdminAuthController;
@@ -21,12 +22,17 @@ use App\Http\Controllers\EntretienController;
 use App\Http\Controllers\Admin\AttestationController;
 use App\Http\Controllers\EmployeeController;
 
+ Route::middleware('role:admin')->group(function () {
+    Route::get('/presence', [PresenceController::class, 'index'])->name('presence.index');
+    Route::put('/presence/settings', [PresenceController::class, 'updateSettings'])->name('presence.settings');
+});
 
-Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
-Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
-Route::get('/employees/{employee}/edit', [EmployeeController::class, 'edit'])->name('employees.edit');
-Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
-Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->name('employees.destroy');
+// Dans le groupe middleware(['auth', 'role:admin']) :
+Route::get('/employes', [EmployeeController::class, 'index'])->name('employees.index');
+Route::post('/employes', [EmployeeController::class, 'store'])->name('employees.store');
+Route::get('/employes/{id}/modifier', [EmployeeController::class, 'edit'])->name('employees.edit');
+Route::put('/employes/{id}', [EmployeeController::class, 'update'])->name('employees.update');
+Route::delete('/employes/{id}', [EmployeeController::class, 'destroy'])->name('employees.destroy');
 
 // ... dans le groupe admin existant (prefix 'admin', name 'admin.', middleware auth)
 Route::get('attestations', [AttestationController::class, 'index'])->name('attestations.index');

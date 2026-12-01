@@ -2,98 +2,100 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Employee;
+use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class EmployeeController extends Controller
 {
     public function index()
     {
-        $employees = Employee::orderBy('name')->get();
+        $employees = User::where('role', 'employee')
+            ->orderBy('name')
+            ->orderBy('prenoms')
+            ->get();
 
-        return view('admin.employees', compact('employees'));
+        return view('admin.employees', [
+            'employees' => $employees,
+        ]);
     }
 
     public function store(Request $request)
     {
-        $data = $this->validateEmployee($request);
+        $data = $request->validate([
+            'name'      => ['required', 'string', 'max:120'],
+            'prenoms'   => ['required', 'string', 'max:150'],
+            'email'     => ['required', 'email', 'max:150', 'unique:users,email'],
+            'matricule' => ['nullable', 'string', 'max:50', 'unique:users,matricule'],
+            'password'  => ['nullable', 'string', 'min:6', 'max:100'],
+        ]);
 
-        if ($request->hasFile('photo')) {
-            $data['photo'] = $request->file('photo')->store('employees', 'public');
-        }
-
-        Employee::create($data);
-
-        return redirect()
-            ->route('employees.index')
-            ->with('success', 'Employé enregistré avec succès.');
-    }
-
-    public function edit(Employee $employee)
-    {
-        $employees = Employee::orderBy('name')->get();
-
-        return view('admin.employees', compact('employee', 'employees'));
-    }
-
-    public function update(Request $request, Employee $employee)
-    {
-        $data = $this->validateEmployee($request, $employee);
-
-        if ($request->hasFile('photo')) {
-            if ($employee->photo) {
-                Storage::disk('public')->delete($employee->photo);
-            }
-
-            $data['photo'] = $request->file('photo')->store('employees', 'public');
-        }
-
-        $employee->update($data);
+        User::create([
+            'name'      => $data['name'],
+            'prenoms'   => $data['prenoms'],
+            'email'     => $data['email'],
+            'matricule' => $data['matricule'] ?? null,
+            'password'  => $data['password'] ?: 'Employe#2026',
+            'role'      => 'employee',
+        ]);
 
         return redirect()
             ->route('employees.index')
-            ->with('success', 'Employé modifié avec succès.');
+            ->with('success', 'Employé enregistré.');
     }
 
-    public function destroy(Employee $employee)
+    public function edit(int $id)
     {
-        if ($employee->photo) {
-            Storage::disk('public')->delete($employee->photo);
+        $employee = User::where('role', 'employee')->findOrFail($id);
+
+        $employees = User::where('role', 'employee')
+            ->orderBy('name')
+            ->orderBy('prenoms')
+            ->get();
+
+        return view('admin.employees', [
+            'employees' => $employees,
+            'employee'  => $employee,
+        ]);
+    }
+
+    public function update(Request $request, int $id)
+    {
+        $employee = User::where('role', 'employee')->findOrFail($id);
+
+        $data = $request->validate([
+            'name'      => ['required', 'string', 'max:120'],
+            'prenoms'   => ['required', 'string', 'max:150'],
+            'email'     => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($employee->id)],
+            'matricule' => ['nullable', 'string', 'max:50', Rule::unique('users', 'matricule')->ignore($employee->id)],
+            'password'  => ['nullable', 'string', 'min:6', 'max:100'],
+        ]);
+
+        $payload = [
+            'name'      => $data['name'],
+            'prenoms'   => $data['prenoms'],
+            'email'     => $data['email'],
+            'matricule' => $data['matricule'] ?? null,
+        ];
+
+        if (! empty($data['password'])) {
+            $payload['password'] = $data['password'];
         }
 
+        $employee->update($payload);
+
+        return redirect()
+            ->route('employees.index')
+            ->with('success', 'Employé mis à jour.');
+    }
+
+    public function destroy(int $id)
+    {
+        $employee = User::where('role', 'employee')->findOrFail($id);
         $employee->delete();
 
         return redirect()
             ->route('employees.index')
-            ->with('success', 'Employé supprimé avec succès.');
-    }
-
-    private function validateEmployee(Request $request, ?Employee $employee = null): array
-    {
-        $macRegex = '/^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$/';
-
-        $data = $request->validate([
-            'name'          => ['required', 'string', 'max:100'],
-            'prenoms'       => ['required', 'string', 'max:150'],
-            'email'         => ['required', 'email', 'max:150', Rule::unique('employees', 'email')->ignore($employee?->id)],
-            'telephone'     => ['required', 'digits:10'],
-            'service'       => ['required', 'string', 'max:100'],
-            'poste'         => ['required', 'string', 'max:100'],
-            'date_embauche' => ['required', 'date'],
-            'mac_address'   => ['required', 'regex:' . $macRegex, Rule::unique('employees', 'mac_address')->ignore($employee?->id)],
-            'mac_address_2' => ['nullable', 'regex:' . $macRegex, Rule::unique('employees', 'mac_address_2')->ignore($employee?->id)],
-            'type_contrat'  => ['nullable', Rule::in(['CDI', 'CDD', 'Stage', 'Prestataire'])],
-            'photo'         => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ]);
-
-        $data['mac_address'] = strtoupper(str_replace('-', ':', $data['mac_address']));
-
-        if (!empty($data['mac_address_2'])) {
-            $data['mac_address_2'] = strtoupper(str_replace('-', ':', $data['mac_address_2']));
-        }
-
-        return $data;
+            ->with('success', 'Employé supprimé.');
     }
 }
