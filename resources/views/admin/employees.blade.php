@@ -89,11 +89,23 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold mb-1">Matricule</label>
-                        <input type="text" name="matricule" value="{{ old('matricule', $employee->matricule ?? '') }}"
-                               placeholder="Ex. EMP004"
+                        <label class="block text-xs font-semibold mb-1">Poste *</label>
+                        <input type="text" name="poste" value="{{ old('poste', $employee->poste ?? '') }}" required
+                               placeholder="Ex. Développeur web, Comptable..."
                                class="w-full px-3 py-2 rounded-xl border border-gray-300 text-sm">
                     </div>
+
+                    @if(isset($employee) && $employee->matricule)
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-500">Matricule (généré automatiquement)</label>
+                            <input type="text" value="{{ $employee->matricule }}" readonly
+                                   class="w-full px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 text-slate-600 font-mono text-sm">
+                        </div>
+                    @else
+                        <p class="text-xs text-slate-500 bg-gray-50 px-3 py-2 rounded-xl border border-gray-100">
+                            Le matricule sera généré automatiquement par le système (ex. EMP001).
+                        </p>
+                    @endif
 
                     <div>
                         <label class="block text-xs font-semibold mb-1">
@@ -124,8 +136,11 @@
                             <div>
                                 <p class="font-semibold text-sm">{{ $item->name }} {{ $item->prenoms }}</p>
                                 <p class="text-xs text-slate-500">{{ $item->email }}</p>
+                                @if($item->poste)
+                                    <p class="text-xs text-slate-700 font-medium mt-0.5">Poste : {{ $item->poste }}</p>
+                                @endif
                                 @if($item->matricule)
-                                    <p class="text-xs text-emerald-700 font-mono">Matricule : {{ $item->matricule }}</p>
+                                    <p class="text-xs text-emerald-700 font-mono mt-0.5">Matricule : {{ $item->matricule }}</p>
                                 @endif
                             </div>
 

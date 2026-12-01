@@ -13,9 +13,10 @@ class Employee extends Model
         'name',
         'prenoms',
         'email',
+        'matricule',
+        'poste',
         'telephone',
         'service',
-        'poste',
         'date_embauche',
         'mac_address',
         'mac_address_2',
@@ -23,7 +24,10 @@ class Employee extends Model
         'type_contrat',
     ];
 
-    protected $casts = [
-        'date_embauche' => 'date:Y-m-d',
-    ];
+    protected function casts(): array
+    {
+        return [
+            'date_embauche' => 'date:Y-m-d',
+        ];
+    }
 }

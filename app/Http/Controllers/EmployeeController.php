@@ -23,25 +23,26 @@ class EmployeeController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name'      => ['required', 'string', 'max:120'],
-            'prenoms'   => ['required', 'string', 'max:150'],
-            'email'     => ['required', 'email', 'max:150', 'unique:users,email'],
-            'matricule' => ['nullable', 'string', 'max:50', 'unique:users,matricule'],
-            'password'  => ['nullable', 'string', 'min:6', 'max:100'],
+            'name'     => ['required', 'string', 'max:120'],
+            'prenoms'  => ['required', 'string', 'max:150'],
+            'email'    => ['required', 'email', 'max:150', 'unique:users,email'],
+            'poste'    => ['required', 'string', 'max:150'],
+            'password' => ['nullable', 'string', 'min:6', 'max:100'],
         ]);
 
         User::create([
             'name'      => $data['name'],
             'prenoms'   => $data['prenoms'],
             'email'     => $data['email'],
-            'matricule' => $data['matricule'] ?? null,
+            'poste'     => $data['poste'],
+            'matricule' => $this->generateMatricule(),
             'password'  => $data['password'] ?: 'Employe#2026',
             'role'      => 'employee',
         ]);
 
         return redirect()
             ->route('employees.index')
-            ->with('success', 'Employé enregistré.');
+            ->with('success', 'Employé enregistré avec matricule généré automatiquement.');
     }
 
     public function edit(int $id)
@@ -64,18 +65,18 @@ class EmployeeController extends Controller
         $employee = User::where('role', 'employee')->findOrFail($id);
 
         $data = $request->validate([
-            'name'      => ['required', 'string', 'max:120'],
-            'prenoms'   => ['required', 'string', 'max:150'],
-            'email'     => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($employee->id)],
-            'matricule' => ['nullable', 'string', 'max:50', Rule::unique('users', 'matricule')->ignore($employee->id)],
-            'password'  => ['nullable', 'string', 'min:6', 'max:100'],
+            'name'     => ['required', 'string', 'max:120'],
+            'prenoms'  => ['required', 'string', 'max:150'],
+            'email'    => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($employee->id)],
+            'poste'    => ['required', 'string', 'max:150'],
+            'password' => ['nullable', 'string', 'min:6', 'max:100'],
         ]);
 
         $payload = [
-            'name'      => $data['name'],
-            'prenoms'   => $data['prenoms'],
-            'email'     => $data['email'],
-            'matricule' => $data['matricule'] ?? null,
+            'name'    => $data['name'],
+            'prenoms' => $data['prenoms'],
+            'email'   => $data['email'],
+            'poste'   => $data['poste'],
         ];
 
         if (! empty($data['password'])) {
@@ -97,5 +98,29 @@ class EmployeeController extends Controller
         return redirect()
             ->route('employees.index')
             ->with('success', 'Employé supprimé.');
+    }
+
+    private function generateMatricule(): string
+    {
+        $maxNumber = 0;
+        $existingMatricules = User::whereNotNull('matricule')
+            ->where('matricule', 'like', 'EMP%')
+            ->pluck('matricule');
+
+        foreach ($existingMatricules as $code) {
+            if (preg_match('/^EMP0*(\d+)$/i', trim($code), $matches)) {
+                $num = (int) $matches[1];
+                if ($num > $maxNumber) {
+                    $maxNumber = $num;
+                }
+            }
+        }
+
+        do {
+            $maxNumber++;
+            $candidate = 'EMP' . str_pad((string) $maxNumber, 3, '0', STR_PAD_LEFT);
+        } while (User::where('matricule', $candidate)->exists());
+
+        return $candidate;
     }
 }
