@@ -31,19 +31,34 @@
         $titre = 'DÉCHARGE DE PAIEMENT DE SALAIRE';
     }
 
-    // Montant en lettres (nécessite l'extension PHP intl ; sinon on l'omet)
-    $montantLettres = null;
-    if ($decharge->type === 'argent' && class_exists(\NumberFormatter::class)) {
-        $f = new \NumberFormatter('fr', \NumberFormatter::SPELLOUT);
-        $txt = $f->format((int) round((float) $decharge->somme));
-        if ($txt !== false) {
-            $montantLettres = mb_strtoupper(mb_substr($txt, 0, 1)) . mb_substr($txt, 1) . ' francs CFA';
-        }
-    }
+    // Montants en lettres
+$enLettres = function ($n) {
+    if (!class_exists(\NumberFormatter::class)) return null;
+    $txt = (new \NumberFormatter('fr', \NumberFormatter::SPELLOUT))->format((int) round((float) $n));
+    return $txt === false ? null : mb_strtoupper(mb_substr($txt, 0, 1)) . mb_substr($txt, 1) . ' francs CFA';
+};
+$montantLettres = $decharge->type === 'argent' ? $enLettres($decharge->somme) : null;
+$totalLettres   = !is_null($decharge->montant_total) ? $enLettres($decharge->montant_total) : null;
+
+// Colonnes facultatives du tableau de matériel
+$afficherEtat = $decharge->items->contains(fn ($i) => !empty($i->etat));
+$afficherPrix = $decharge->items->contains(fn ($i) => $i->prix_unitaire !== null || $i->prix_global !== null);
+
+// Colonnes facultatives du tableau de matériel
+$afficherEtat = $decharge->items->contains(fn ($i) => !empty($i->etat));
+$afficherPrix = $decharge->items->contains(fn ($i) => $i->prix_unitaire !== null || $i->prix_global !== null);
 
     // Accords singulier / pluriel pour le matériel
     $nbTotal = (int) $decharge->items->sum('quantite');
     $pluriel = $nbTotal > 1;
+
+    $leMateriel = $pluriel ? 'ces matériels' : 'ce matériel';
+
+$totalTxt = null;
+if (!is_null($decharge->montant_total)) {
+    $totalTxt = '<strong>' . number_format((float) $decharge->montant_total, 0, ',', ' ') . ' FCFA</strong>'
+        . ($totalLettres ? ' (<em>' . e($totalLettres) . '</em>)' : '');
+}
 
     // ---- Rôle, entreprise et coordonnées facultatifs du bénéficiaire ----
     $qualiteParts = [];
@@ -66,10 +81,15 @@
     }
     $contactTxt = !empty($contactParts) ? ', ' . implode(' ', $contactParts) : '';
 
-    // Société réceptrice dans la section matériel (repli sur PLANETECH SARL si entreprise non renseignée)
-    $societeMateriel = !empty(trim((string) $decharge->entreprise))
-        ? '<strong>' . e(trim($decharge->entreprise)) . '</strong>'
-        : '<strong>PLANETECH SARL</strong>';
+    // Entreprise du bénéficiaire (vide = rien n'est affiché)
+$entrepriseBenef = trim((string) $decharge->entreprise);
+$societeMateriel = $entrepriseBenef !== '' ? '<strong>' . e($entrepriseBenef) . '</strong>' : null;
+
+// Fournisseur / livreur
+$fournisseurTxt = '<strong>' . e($decharge->fournisseur_nom ?: '........................') . '</strong>';
+if (trim((string) $decharge->fournisseur_entreprise) !== '') {
+    $fournisseurTxt .= ' (représentant l\'entreprise <strong>' . e(trim($decharge->fournisseur_entreprise)) . '</strong>)';
+}
 
     // ---- Partie qui signe à droite ----
     $partieDroite = $decharge->type === 'materiel'
@@ -191,58 +211,73 @@
 
     @elseif($decharge->type === 'materiel')
 
-        <p class="texte">
-            Reçu de la part de <strong>{{ $decharge->fournisseur_nom ?? '........................' }}</strong>
-            @if(!empty($decharge->fournisseur_entreprise))
-                (représentant l'entreprise <strong>{{ $decharge->fournisseur_entreprise }}</strong>)
-            @endif
-            , ce jour, par {!! $societeMateriel !!},
-            {{ $pluriel ? 'les matériels et/ou documents désignés' : 'le matériel ou document désigné' }}
-            ci-après, selon les informations indiquées :
-        </p>
+    <p class="texte">
+        Avoir reçu de la part de {!! $fournisseurTxt !!}, ce jour,{!! $societeMateriel ? ' par ' . $societeMateriel . ',' : '' !!}
+        {{ $pluriel ? 'les matériels et/ou documents désignés' : 'le matériel ou document désigné' }}
+        ci-après, selon les informations indiquées :
+    </p>
 
-        <table class="list">
-            <thead>
+    <table class="list">
+        <thead>
+            <tr>
+                <th width="28">N°</th>
+                <th>Désignation</th>
+                <th width="40" style="text-align:center;">Qté</th>
+                @if($afficherPrix)
+                    <th width="85" style="text-align:right;">Prix unitaire</th>
+                    <th width="85" style="text-align:right;">Prix global</th>
+                @endif
+                @if($afficherEtat)
+                    <th width="110">État à la réception</th>
+                @endif
+            </tr>
+        </thead>
+        <tbody>
+            @foreach($decharge->items as $i => $item)
                 <tr>
-                    <th width="28">N°</th>
-                    <th>Désignation</th>
-                    <th width="40" style="text-align:center;">Qté</th>
-                    <th width="115">État à la réception</th>
+                    <td style="text-align:center;">{{ $i + 1 }}</td>
+                    <td>{{ $item->designation }}</td>
+                    <td style="text-align:center;">{{ $item->quantite }}</td>
+                    @if($afficherPrix)
+                        <td style="text-align:right;">{{ $item->prix_unitaire !== null ? number_format($item->prix_unitaire, 0, ',', ' ') : '—' }}</td>
+                        <td style="text-align:right;">{{ $item->prix_global !== null ? number_format($item->prix_global, 0, ',', ' ') : '—' }}</td>
+                    @endif
+                    @if($afficherEtat)
+                        <td>{{ !empty($item->etat) ? ($etats[$item->etat] ?? ucfirst(str_replace('_', ' ', $item->etat))) : '—' }}</td>
+                    @endif
                 </tr>
-            </thead>
-            <tbody>
-                @foreach($decharge->items as $i => $item)
-                    @php
-                        $etatLibelle = !empty($item->etat)
-                            ? ($etats[$item->etat] ?? ucfirst(str_replace('_', ' ', $item->etat)))
-                            : '—';
-                    @endphp
-                    <tr>
-                        <td style="text-align:center;">{{ $i + 1 }}</td>
-                        <td>{{ $item->designation }}</td>
-                        <td style="text-align:center;">{{ $item->quantite }}</td>
-                        <td>{{ $etatLibelle }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
+            @endforeach
+        </tbody>
+    </table>
 
-        <p class="texte engagement-paiement">
-            <strong>Engagement de paiement :</strong> Les parties conviennent que le règlement des sommes dues au titre
-            {{ $pluriel ? 'des matériels et/ou documents listés' : 'du matériel ou document listé' }} ci-dessus
-            interviendra selon les modalités et échéances convenues entre elles, sous réserve de conformité
-            et de validation des pièces justificatives correspondantes.
-        </p>
-
+    @if(!is_null($decharge->montant_total))
         <p class="texte">
-            {!! $societeMateriel !!} reconnaît {{ $pluriel ? 'les avoir reçus' : 'l\'avoir reçu' }}
+            <strong>Montant total : {{ number_format((float) $decharge->montant_total, 0, ',', ' ') }} FCFA</strong>
+            @if($totalLettres) (<em>{{ $totalLettres }}</em>) @endif
+        </p>
+    @endif
+
+    <p class="texte engagement-paiement">
+        <strong>Engagement de paiement :</strong> Les parties conviennent que le règlement des sommes dues au titre
+        {{ $pluriel ? 'des matériels et/ou documents listés' : 'du matériel ou document listé' }} ci-dessus
+        interviendra selon les modalités et échéances convenues entre elles, sous réserve de conformité
+        et de validation des pièces justificatives correspondantes.
+    </p>
+
+    <p class="texte">
+        @if($societeMateriel)
+            {{ $decharge->nom }} ( représentant de {!! $societeMateriel !!} ) reconnaît {{ $pluriel ? 'les avoir reçus' : 'l\'avoir reçu' }}
             et s'engage à {{ $pluriel ? 'les' : 'le' }} traiter selon les termes de la convention d'intervention ou de dépôt convenue.
-        </p>
+        @else
+            Je reconnais {{ $pluriel ? 'les avoir reçus' : 'l\'avoir reçu' }}
+            et m'engage à {{ $pluriel ? 'les' : 'le' }} traiter selon les termes de la convention d'intervention ou de dépôt convenue.
+        @endif
+    </p>
 
-        <p class="texte">
-            La présente décharge atteste de la réception effective par {!! $societeMateriel !!}
-            {{ $pluriel ? 'des éléments listés' : 'de l\'élément listé' }} ci-dessus à la date mentionnée.
-        </p>
+    <p class="texte">
+        La présente décharge atteste de la réception effective{!! $societeMateriel ? ' par ' . $societeMateriel : '' !!}
+        {{ $pluriel ? 'des éléments listés' : 'de l\'élément listé' }} ci-dessus à la date mentionnée.
+    </p>
 
     @elseif($decharge->type === 'responsabilite')
 

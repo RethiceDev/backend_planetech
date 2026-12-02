@@ -27,6 +27,7 @@ class Decharge extends Model
         'type',
         'somme',
         'motif',
+        'montant_total',
         'description',
         'signature_data',
     ];

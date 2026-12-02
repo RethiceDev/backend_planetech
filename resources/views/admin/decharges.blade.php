@@ -631,6 +631,23 @@
                                     </div>
                                 </div>
 
+                                <div class="pt-3 border-t border-gray-100 md:max-w-xs">
+    <label for="montant_total" class="block text-xs font-semibold text-slate-600 mb-1.5">
+        Montant total de la décharge (FCFA)
+        <span class="font-normal text-slate-400">(facultatif)</span>
+    </label>
+    <input
+        type="number"
+        id="montant_total"
+        name="montant_total"
+        value="{{ old('montant_total') }}"
+        min="0"
+        step="0.01"
+        placeholder="Montant total"
+        class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm"
+    >
+</div>
+
                             </div>
 
                         </div>
@@ -1138,6 +1155,23 @@ document.addEventListener('DOMContentLoaded', function () {
 
         row.querySelector('.prix-global').value = prixGlobal > 0 ? prixGlobal.toFixed(2) : '';
     });
+
+    function recalculerTotal() {
+    const champ = document.getElementById('montant_total');
+    if (!champ || champ.dataset.manuel === '1') return;
+
+    let total = 0, trouve = false;
+    document.querySelectorAll('#materiels-container .prix-global').forEach(function (i) {
+        const v = parseFloat(i.value);
+        if (!isNaN(v)) { total += v; trouve = true; }
+    });
+    champ.value = trouve ? total.toFixed(2) : '';
+}
+
+// Si l'utilisateur saisit le total à la main, on arrête l'auto-calcul
+document.getElementById('montant_total')?.addEventListener('input', function () {
+    this.dataset.manuel = this.value === '' ? '0' : '1';
+});
 
     // 4. ENVOI DU FORMULAIRE : empêcher les doubles soumissions
 

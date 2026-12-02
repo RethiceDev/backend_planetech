@@ -42,7 +42,8 @@ class DechargeController extends Controller
 
         $validated = $request->validate([
             // Informations du bénéficiaire
-            'nom' => ['nullable', 'string', 'max:255'],
+            'nom' => ['required', 'string', 'max:255'],
+            'montant_total' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'role' => ['nullable', 'string', 'max:255'],
             'entreprise' => ['nullable', 'string', 'max:255'],
             'numero' => ['required', 'string', 'max:50'],
@@ -190,11 +191,15 @@ class DechargeController extends Controller
             ) {
                 $decharge = Decharge::create([
                     'nom' => trim($validated['nom']),
-                    'role' => trim($validated['role']),
 
-                    'entreprise' => !empty($validated['entreprise'])
-                        ? trim($validated['entreprise'])
-                        : null,
+                    // Rôle et entreprise facultatifs : null si vide (plus de trim(null))
+                    'role' => !empty($validated['role']) ? trim($validated['role']) : null,
+
+                    'entreprise' => !empty($validated['entreprise']) ? trim($validated['entreprise']) : null,
+
+                    'montant_total' => ($type === 'materiel' && isset($validated['montant_total']) && $validated['montant_total'] !== '')
+                    ? (float) $validated['montant_total']
+                    : null,
 
                     'numero' => trim($validated['numero']),
 
@@ -248,43 +253,20 @@ class DechargeController extends Controller
                 */
 
                 if ($type === 'materiel') {
+                    $sommeItems = 0;
+
                     foreach ($validated['materiels'] as $item) {
                         $designation = trim($item['designation']);
+                        $quantite = (isset($item['quantite']) && $item['quantite'] !== '') ? (int) $item['quantite'] : null;
+                        $prixUnitaire = (isset($item['prix_unitaire']) && $item['prix_unitaire'] !== '') ? (float) $item['prix_unitaire'] : null;
+                        $prixGlobal = (isset($item['prix_global']) && $item['prix_global'] !== '') ? (float) $item['prix_global'] : null;
 
-                        $quantite = (
-                            isset($item['quantite'])
-                            && $item['quantite'] !== ''
-                        )
-                            ? (int) $item['quantite']
-                            : null;
+                        if ($prixGlobal === null && $prixUnitaire !== null && $quantite !== null) {
 
-                        $prixUnitaire = (
-                            isset($item['prix_unitaire'])
-                            && $item['prix_unitaire'] !== ''
-                        )
-                            ? (float) $item['prix_unitaire']
-                            : null;
-
-                        $prixGlobal = (
-                            isset($item['prix_global'])
-                            && $item['prix_global'] !== ''
-                        )
-                            ? (float) $item['prix_global']
-                            : null;
-
-                        // Calculer le prix global uniquement s'il n'a
-                        // pas été renseigné et si les deux valeurs
-                        // nécessaires sont disponibles.
-                        if (
-                            $prixGlobal === null
-                            && $prixUnitaire !== null
-                            && $quantite !== null
-                        ) {
-                            $prixGlobal = round(
-                                $prixUnitaire * $quantite,
-                                2
-                            );
+                        $prixGlobal = round($prixUnitaire * $quantite, 2);
                         }
+
+                        $sommeItems += $prixGlobal ?? 0;
 
                         DechargeItem::create([
                             'decharge_id' => $decharge->id,
@@ -292,10 +274,16 @@ class DechargeController extends Controller
                             'quantite' => $quantite,
                             'prix_unitaire' => $prixUnitaire,
                             'prix_global' => $prixGlobal,
-                            'etat' => $item['etat'],
-                        ]);
-                    }
-                }
+                            'etat' => !empty($item['etat']) ? $item['etat'] : null,
+                            ]);
+                        }
+
+                            // Montant total non saisi : on prend la somme des lignes
+                            if ($decharge->montant_total === null && $sommeItems > 0) {
+                                $decharge->update(['montant_total' => $sommeItems]);
+                                }
+
+                            }
 
                 return $decharge;
             });
