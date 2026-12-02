@@ -126,7 +126,7 @@
 
                     <div class="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm flex flex-col justify-between">
                         <div class="flex items-center justify-between">
-                            <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">Présent(e)</span>
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">Retard</span>
                             <div class="h-8 w-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
                                 <i data-lucide="clock" class="w-4 h-4"></i>
                             </div>
