@@ -266,7 +266,7 @@
                                                 </span>
                                             @elseif ($a->status === 'late')
                                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold">
-                                                    En retard
+                                                    Present(e)
                                                 </span>
                                             @else
                                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">
