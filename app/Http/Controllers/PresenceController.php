@@ -14,6 +14,7 @@ class PresenceController extends Controller
 {
     public function index(Request $request)
     {
+        Carbon::setLocale('fr');
         $request->validate([
             'date'        => 'nullable|date',
             'employee_id' => 'nullable|integer|exists:users,id',

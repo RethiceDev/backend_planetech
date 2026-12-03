@@ -36,6 +36,7 @@
 <body class="bg-gray-50 font-sans text-slate-800 antialiased">
 
     @php
+        \Illuminate\Support\Carbon::setLocale('fr');
         $methods = [
             'qr'           => 'QR code',
             'qr_direct'    => 'QR code',
@@ -86,7 +87,7 @@
                         <div>
                             <h1 class="text-2xl font-bold text-slate-900">Présences</h1>
                             <p class="text-sm text-slate-muted mt-0.5 capitalize">
-                                {{ \Illuminate\Support\Carbon::parse($date)->translatedFormat('l d F Y') }}
+                                {{ \Illuminate\Support\Carbon::parse($date)->locale('fr')->translatedFormat('l d F Y') }}
                             </p>
                         </div>
                     </div>
@@ -245,7 +246,7 @@
                         <div>
                             <h2 class="font-bold text-slate-900 text-base">Feuille de présence du jour</h2>
                             <p class="text-xs text-slate-muted mt-0.5 capitalize">
-                                Journée du {{ \Illuminate\Support\Carbon::parse($date)->translatedFormat('d F Y') }}
+                                Journée du {{ \Illuminate\Support\Carbon::parse($date)->locale('fr')->translatedFormat('d F Y') }}
                             </p>
                         </div>
                         @if ($isToday)
@@ -284,13 +285,9 @@
                                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-red-100 text-red-700 text-xs font-semibold">
                                                     Absent
                                                 </span>
-                                            @elseif ($a->status === 'late')
-                                                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold">
-                                                    En retard
-                                                </span>
                                             @else
                                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">
-                                                    À l'heure
+                                                    Présent(e)
                                                 </span>
                                             @endif
                                         </td>
@@ -359,7 +356,7 @@
                                     @forelse ($rowsForReport as $r)
                                         @php
                                             $item = $r['attendance'];
-                                            $dayCarbon = $r['date'];
+                                            $dayCarbon = \Illuminate\Support\Carbon::parse($r['date'])->locale('fr');
                                         @endphp
                                         <tr class="hover:bg-gray-50/70 transition">
                                             <td class="px-6 py-3.5 font-medium text-slate-900 capitalize">
@@ -370,13 +367,9 @@
                                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-red-100 text-red-700 text-xs font-semibold">
                                                         Absent
                                                     </span>
-                                                @elseif ($item->status === 'late')
-                                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold">
-                                                        En retard
-                                                    </span>
                                                 @else
                                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">
-                                                        À l'heure
+                                                        Présent(e)
                                                     </span>
                                                 @endif
                                             </td>
@@ -386,7 +379,7 @@
                                             <td class="px-6 py-3.5 text-slate-600">
                                                 @if ($item)
                                                     {{ $methods[$item->check_in_method] ?? $item->check_in_method }}
-                                                    @if ($item->check_out_method && ($methods[$item->check_out_method] ?? $item->check_out_method) !== ($methods[$item->check_in_method] ?? $item->check_in_method))
+                                                    @if ($item->check_out_method && ($methods[$item->check_out_method] ?? $a->check_out_method) !== ($methods[$item->check_in_method] ?? $item->check_in_method))
                                                         <span class="text-slate-400">/ {{ $methods[$item->check_out_method] ?? $item->check_out_method }}</span>
                                                     @endif
                                                 @else
