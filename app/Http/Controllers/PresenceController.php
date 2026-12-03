@@ -95,8 +95,9 @@ class PresenceController extends Controller
                 );
 
                 // Liste jour par jour du plus récent au plus ancien (hors dimanche)
-                $reportRows = collect(CarbonPeriod::create($endCarbon, $startCarbon))
+                $reportRows = collect(CarbonPeriod::create($startCarbon, $endCarbon))
                     ->filter(fn (Carbon $d) => ! $d->isSunday())
+                    ->reverse()
                     ->map(function (Carbon $day) use ($attendancesByDate) {
                         return [
                             'date'       => $day->copy(),
