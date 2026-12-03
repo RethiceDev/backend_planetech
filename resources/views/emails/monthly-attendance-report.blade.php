@@ -19,10 +19,10 @@
         <li><strong>Jours pointés :</strong> {{ $summary['days_present'] }}</li>
         <li><strong>À l'heure :</strong> {{ $summary['days_ontime'] }}</li>
         <li><strong>En retard :</strong> {{ $summary['days_late'] }}</li>
-        <li><strong>Jours ouvrés sans pointage (période) :</strong> {{ $summary['days_absent_estimate'] }}</li>
+        <li><strong>Absences :</strong> {{ $summary['days_absent_estimate'] }}</li>
     </ul>
 
-    @if ($attendances->isNotEmpty())
+    @if (! empty($attendances) && count($attendances) > 0)
         <table border="1" cellpadding="8" cellspacing="0" style="border-collapse: collapse; width: 100%; margin-top: 12px;">
             <thead>
                 <tr style="background-color: #f3f4f6;">
@@ -33,18 +33,36 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($attendances as $att)
+                @foreach ($attendances as $row)
+                    @php
+                        $isRow = is_array($row);
+                        $att = $isRow ? ($row['attendance'] ?? null) : $row;
+                        $dayLabel = $isRow && isset($row['date'])
+                            ? \Illuminate\Support\Carbon::parse($row['date'])->format('d/m/Y')
+                            : ($att?->date?->format('d/m/Y') ?? '—');
+
+                        if (! $att) {
+                            $statusLabel = 'Absent';
+                            $statusColor = '#b91c1c';
+                        } elseif ($att->status === 'late') {
+                            $statusLabel = 'En retard';
+                            $statusColor = '#b45309';
+                        } else {
+                            $statusLabel = "À l'heure";
+                            $statusColor = '#15803d';
+                        }
+                    @endphp
                     <tr>
-                        <td>{{ $att->date?->format('d/m/Y') ?? $att->date }}</td>
-                        <td>{{ $att->status === 'late' ? 'En retard' : "À l'heure" }}</td>
-                        <td>{{ $att->check_in_at?->format('H:i') ?? '—' }}</td>
-                        <td>{{ $att->check_out_at?->format('H:i') ?? '—' }}</td>
+                        <td>{{ $dayLabel }}</td>
+                        <td style="color: {{ $statusColor }}; font-weight: bold;">{{ $statusLabel }}</td>
+                        <td>{{ $att?->check_in_at?->format('H:i') ?? '—' }}</td>
+                        <td>{{ $att?->check_out_at?->format('H:i') ?? '—' }}</td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
     @else
-        <p>Aucun pointage enregistré sur cette période.</p>
+        <p>Aucun jour ouvré sur cette période.</p>
     @endif
 
     <p style="margin-top: 20px; font-size: 12px; color: #6b7280;">

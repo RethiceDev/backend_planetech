@@ -26,7 +26,7 @@ class PresenceController extends Controller
         $employeeId = $request->query('employee_id');
         $month = $request->query('month', Carbon::parse($date)->format('Y-m'));
 
-        // Date de fin (jour X) : par défaut la date choisie ou le 5 décembre si demandée
+        // Date de fin (jour X)
         $endCarbon = $request->filled('end_date')
             ? Carbon::parse($request->query('end_date'))
             : Carbon::parse($date);
@@ -69,9 +69,10 @@ class PresenceController extends Controller
             ->map(fn ($u) => ['user' => $u, 'attendance' => $attendances->get($u->id)])
             ->values();
 
-        // Rapport d'un employé de start_date (ex: 05/11) jusqu'à end_date (ex: 05/12)
+        // Rapport d'un employé de start_date (ex: 05/11) jusqu'à end_date (ex: 05/12), incluant les absences
         $selectedEmployee = null;
         $monthlyAttendances = collect();
+        $reportRows = collect();
         $monthlySummary = [
             'days_present'         => 0,
             'days_late'            => 0,
@@ -89,13 +90,25 @@ class PresenceController extends Controller
                     ->orderByDesc('date')
                     ->get();
 
-                $expectedDays = collect(CarbonPeriod::create($startCarbon, $endCarbon))
-                    ->filter(fn (Carbon $d) => ! $d->isSunday())
-                    ->count();
+                $attendancesByDate = $monthlyAttendances->keyBy(
+                    fn ($a) => $a->date?->toDateString() ?? (string) $a->date
+                );
 
-                $daysPresent = $monthlyAttendances->count();
-                $daysLate = $monthlyAttendances->where('status', 'late')->count();
-                $daysOntime = $monthlyAttendances->where('status', '!=', 'late')->count();
+                // Liste jour par jour du plus récent au plus ancien (hors dimanche)
+                $reportRows = collect(CarbonPeriod::create($endCarbon, $startCarbon))
+                    ->filter(fn (Carbon $d) => ! $d->isSunday())
+                    ->map(function (Carbon $day) use ($attendancesByDate) {
+                        return [
+                            'date'       => $day->copy(),
+                            'attendance' => $attendancesByDate->get($day->toDateString()),
+                        ];
+                    })
+                    ->values();
+
+                $daysPresent  = $monthlyAttendances->count();
+                $daysLate     = $monthlyAttendances->where('status', 'late')->count();
+                $daysOntime   = $monthlyAttendances->where('status', '!=', 'late')->count();
+                $expectedDays = $reportRows->count();
 
                 $monthlySummary = [
                     'days_present'         => $daysPresent,
@@ -120,6 +133,7 @@ class PresenceController extends Controller
             'setting'            => AttendanceSetting::current(),
             'selectedEmployee'   => $selectedEmployee,
             'monthlyAttendances' => $monthlyAttendances,
+            'reportRows'         => $reportRows,
             'monthlySummary'     => $monthlySummary,
         ]);
     }

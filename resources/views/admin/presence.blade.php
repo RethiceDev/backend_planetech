@@ -46,6 +46,7 @@
         $currentReportStart = $reportStart ?? '2026-11-05';
         $currentReportEnd   = $reportEnd ?? '2026-12-05';
         $activeEmployeeId   = $selectedEmployee->id ?? $employeeId;
+        $rowsForReport      = $reportRows ?? collect();
     @endphp
 
     <div class="flex h-screen overflow-hidden">
@@ -318,7 +319,7 @@
                     </div>
                 </section>
 
-                {{-- RAPPORT EMPLOYÉ : DU 5 NOVEMBRE AU 5 DÉCEMBRE (OU PLAGE CHOISIE) --}}
+                {{-- RAPPORT EMPLOYÉ : DU 5 NOVEMBRE AU 5 DÉCEMBRE (INCLUANT LES ABSENCES) --}}
                 @if ($selectedEmployee)
                     @php
                         $selectedName = trim(($selectedEmployee->name ?? '') . ' ' . ($selectedEmployee->prenoms ?? ''));
@@ -336,7 +337,7 @@
                                     · {{ $monthlySummary['days_ontime'] }} à l'heure
                                     · {{ $monthlySummary['days_late'] }} en retard
                                     @if (isset($monthlySummary['days_absent_estimate']))
-                                        · {{ $monthlySummary['days_absent_estimate'] }} absence(s) estimée(s)
+                                        · {{ $monthlySummary['days_absent_estimate'] }} absence(s)
                                     @endif
                                 </p>
                             </div>
@@ -355,13 +356,21 @@
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-100">
-                                    @forelse ($monthlyAttendances as $item)
+                                    @forelse ($rowsForReport as $r)
+                                        @php
+                                            $item = $r['attendance'];
+                                            $dayCarbon = $r['date'];
+                                        @endphp
                                         <tr class="hover:bg-gray-50/70 transition">
                                             <td class="px-6 py-3.5 font-medium text-slate-900 capitalize">
-                                                {{ $item->date?->translatedFormat('l d/m/Y') ?? $item->date }}
+                                                {{ $dayCarbon->translatedFormat('l d/m/Y') }}
                                             </td>
                                             <td class="px-6 py-3.5">
-                                                @if ($item->status === 'late')
+                                                @if (! $item)
+                                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-red-100 text-red-700 text-xs font-semibold">
+                                                        Absent
+                                                    </span>
+                                                @elseif ($item->status === 'late')
                                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold">
                                                         En retard
                                                     </span>
@@ -371,20 +380,24 @@
                                                     </span>
                                                 @endif
                                             </td>
-                                            <td class="px-6 py-3.5 tabular-nums text-slate-700">{{ $item->check_in_at?->format('H:i') ?? '—' }}</td>
-                                            <td class="px-6 py-3.5 tabular-nums text-slate-700">{{ $item->check_out_at?->format('H:i') ?? '—' }}</td>
-                                            <td class="px-6 py-3.5 text-slate-700">{{ $item->user?->poste ?? $selectedEmployee->poste ?? '—' }}</td>
+                                            <td class="px-6 py-3.5 tabular-nums text-slate-700">{{ $item?->check_in_at?->format('H:i') ?? '—' }}</td>
+                                            <td class="px-6 py-3.5 tabular-nums text-slate-700">{{ $item?->check_out_at?->format('H:i') ?? '—' }}</td>
+                                            <td class="px-6 py-3.5 text-slate-700">{{ $item?->user?->poste ?? $selectedEmployee->poste ?? '—' }}</td>
                                             <td class="px-6 py-3.5 text-slate-600">
-                                                {{ $methods[$item->check_in_method] ?? $item->check_in_method }}
-                                                @if ($item->check_out_method && ($methods[$item->check_out_method] ?? $item->check_out_method) !== ($methods[$item->check_in_method] ?? $item->check_in_method))
-                                                    <span class="text-slate-400">/ {{ $methods[$item->check_out_method] ?? $item->check_out_method }}</span>
+                                                @if ($item)
+                                                    {{ $methods[$item->check_in_method] ?? $item->check_in_method }}
+                                                    @if ($item->check_out_method && ($methods[$item->check_out_method] ?? $item->check_out_method) !== ($methods[$item->check_in_method] ?? $item->check_in_method))
+                                                        <span class="text-slate-400">/ {{ $methods[$item->check_out_method] ?? $item->check_out_method }}</span>
+                                                    @endif
+                                                @else
+                                                    —
                                                 @endif
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
                                             <td colspan="6" class="px-6 py-10 text-center text-slate-muted">
-                                                Aucune présence enregistrée pour {{ $selectedName }} du {{ $startFormatted }} au {{ $endFormatted }}.
+                                                Aucun jour ouvré sur cette période.
                                             </td>
                                         </tr>
                                     @endforelse

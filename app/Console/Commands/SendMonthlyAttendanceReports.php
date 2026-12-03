@@ -22,7 +22,7 @@ class SendMonthlyAttendanceReports extends Command
             ? Carbon::parse($this->option('date'))
             : today();
 
-        // Du 5 du mois de la date choisie jusqu'au jour X
+        // Du 5 du mois de la date choisie jusqu'au jour X (ou du 5 du mois précédent si jour X < 5)
         $startDateCarbon = $endDateCarbon->copy()->day(5);
         if ($startDateCarbon->gt($endDateCarbon)) {
             $startDateCarbon = $endDateCarbon->copy()->subMonthNoOverflow()->day(5);
@@ -43,11 +43,12 @@ class SendMonthlyAttendanceReports extends Command
             return self::SUCCESS;
         }
 
-        // Jours lun-sam (ou lun-ven selon besoin ; ici hors dimanche)
-        $expectedDays = collect(CarbonPeriod::create($startDateCarbon, $endDateCarbon))
+        // Jours ouvrés (hors dimanche) sur la période
+        $workingDays = collect(CarbonPeriod::create($startDateCarbon, $endDateCarbon))
             ->filter(fn (Carbon $d) => ! $d->isSunday())
-            ->count();
+            ->values();
 
+        $expectedDays = $workingDays->count();
         $sentCount = 0;
 
         foreach ($users as $user) {
@@ -55,6 +56,17 @@ class SendMonthlyAttendanceReports extends Command
                 ->whereBetween('date', [$startDate, $endDate])
                 ->orderBy('date')
                 ->get();
+
+            $attendancesByDate = $attendances->keyBy(
+                fn ($a) => $a->date?->toDateString() ?? (string) $a->date
+            );
+
+            $reportRows = $workingDays->map(function (Carbon $day) use ($attendancesByDate) {
+                return [
+                    'date'       => $day->copy(),
+                    'attendance' => $attendancesByDate->get($day->toDateString()),
+                ];
+            });
 
             $daysPresent = $attendances->count();
             $daysLate = $attendances->where('status', 'late')->count();
@@ -69,7 +81,7 @@ class SendMonthlyAttendanceReports extends Command
             ];
 
             Mail::to($user->email)->send(
-                new MonthlyAttendanceReportMail($user, $startDate, $endDate, $summary, $attendances)
+                new MonthlyAttendanceReportMail($user, $startDate, $endDate, $summary, $reportRows)
             );
 
             $sentCount++;
