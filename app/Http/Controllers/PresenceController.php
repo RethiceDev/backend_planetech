@@ -18,6 +18,7 @@ class PresenceController extends Controller
             'date'        => 'nullable|date',
             'employee_id' => 'nullable|integer|exists:users,id',
             'month'       => 'nullable|date_format:Y-m',
+            'start_date'  => 'nullable|date',
             'end_date'    => 'nullable|date',
         ]);
 
@@ -25,22 +26,29 @@ class PresenceController extends Controller
         $employeeId = $request->query('employee_id');
         $month = $request->query('month', Carbon::parse($date)->format('Y-m'));
 
-        // Jour X : date de fin choisie (par défaut la date courante / aujourd'hui dans le mois choisi)
-        $defaultEnd = $request->query('end_date')
+        // Date de fin (jour X) : par défaut la date choisie ou le 5 décembre si demandée
+        $endCarbon = $request->filled('end_date')
             ? Carbon::parse($request->query('end_date'))
             : Carbon::parse($date);
 
-        $monthStart = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
-        $reportStart = $monthStart->copy()->day(5);
+        // Date de début : start_date si fournie, sinon le 5 du mois (ou du mois précédent si jour < 5)
+        if ($request->filled('start_date')) {
+            $startCarbon = Carbon::parse($request->query('start_date'));
+        } else {
+            $monthStart = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+            $defaultStart = $monthStart->copy()->day(5);
+            if ($endCarbon->lt($defaultStart)) {
+                $defaultStart = $endCarbon->copy()->subMonthNoOverflow()->day(5);
+            }
+            $startCarbon = $defaultStart;
+        }
 
-        // Si la date de fin est antérieure au 5, on borne au 5 pour garder une plage cohérente
-        $reportEnd = $defaultEnd->copy();
-        if ($reportEnd->format('Y-m') !== $month) {
-            $reportEnd = $monthStart->copy()->endOfMonth()->min(today());
+        if ($startCarbon->gt($endCarbon)) {
+            $startCarbon = $endCarbon->copy();
         }
-        if ($reportEnd->lt($reportStart)) {
-            $reportEnd = $reportStart->copy();
-        }
+
+        $reportStart = $startCarbon->toDateString();
+        $reportEnd   = $endCarbon->toDateString();
 
         $employees = User::where('role', 'employee')
             ->orderBy('name')
@@ -61,7 +69,7 @@ class PresenceController extends Controller
             ->map(fn ($u) => ['user' => $u, 'attendance' => $attendances->get($u->id)])
             ->values();
 
-        // Rapport d'un employé du 5 du mois jusqu'au jour X
+        // Rapport d'un employé de start_date (ex: 05/11) jusqu'à end_date (ex: 05/12)
         $selectedEmployee = null;
         $monthlyAttendances = collect();
         $monthlySummary = [
@@ -77,11 +85,11 @@ class PresenceController extends Controller
 
             if ($selectedEmployee) {
                 $monthlyAttendances = Attendance::where('user_id', $selectedEmployee->id)
-                    ->whereBetween('date', [$reportStart->toDateString(), $reportEnd->toDateString()])
+                    ->whereBetween('date', [$reportStart, $reportEnd])
                     ->orderByDesc('date')
                     ->get();
 
-                $expectedDays = collect(CarbonPeriod::create($reportStart, $reportEnd))
+                $expectedDays = collect(CarbonPeriod::create($startCarbon, $endCarbon))
                     ->filter(fn (Carbon $d) => ! $d->isSunday())
                     ->count();
 
@@ -104,8 +112,8 @@ class PresenceController extends Controller
             'isToday'            => $date === today()->toDateString(),
             'employeeId'         => $employeeId,
             'month'              => $month,
-            'reportStart'        => $reportStart->toDateString(),
-            'reportEnd'          => $reportEnd->toDateString(),
+            'reportStart'        => $reportStart,
+            'reportEnd'          => $reportEnd,
             'employees'          => $employees,
             'rows'               => $rows,
             'stats'              => $stats,
@@ -144,6 +152,6 @@ class PresenceController extends Controller
 
         Artisan::call('attendance:send-monthly-reports', $params);
 
-        return back()->with('status', 'Envoi des rapports (du 5 au jour X) exécuté avec succès.');
+        return back()->with('status', 'Envoi des rapports exécuté avec succès.');
     }
 }

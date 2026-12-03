@@ -43,8 +43,9 @@
             'qr_biometrie' => 'QR code',
             'qr_pin'       => 'QR code',
         ];
-        $currentReportStart = $reportStart ?? \Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->startOfMonth()->day(5)->toDateString();
-        $currentReportEnd   = $reportEnd ?? today()->toDateString();
+        $currentReportStart = $reportStart ?? '2026-11-05';
+        $currentReportEnd   = $reportEnd ?? '2026-12-05';
+        $activeEmployeeId   = $selectedEmployee->id ?? $employeeId;
     @endphp
 
     <div class="flex h-screen overflow-hidden">
@@ -168,7 +169,7 @@
                             <h2 class="text-sm font-bold text-slate-900">Filtrer les présences</h2>
                         </div>
                         <p class="text-xs text-slate-muted">
-                            Choisissez un employé, un mois et le jour X pour afficher le rapport du 5 au jour X.
+                            Sélectionnez un employé et une plage (ex. du 05/11/2026 au 05/12/2026).
                         </p>
                     </div>
 
@@ -184,7 +185,7 @@
                                     class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
                                 <option value="">Tous les employés</option>
                                 @foreach ($employees as $employee)
-                                    <option value="{{ $employee->id }}" @selected((string) $employeeId === (string) $employee->id)>
+                                    <option value="{{ $employee->id }}" @selected((string) $activeEmployeeId === (string) $employee->id)>
                                         {{ trim(($employee->name ?? '') . ' ' . ($employee->prenoms ?? '')) }}
                                     </option>
                                 @endforeach
@@ -194,25 +195,25 @@
                         {{-- 2. Date du jour --}}
                         <div class="lg:col-span-2">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-date">
-                                2. Date (jour)
+                                2. Date (feuille)
                             </label>
                             <input id="f-date" type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
                         </div>
 
-                        {{-- 3. Mois --}}
+                        {{-- 3. Date de début --}}
                         <div class="lg:col-span-2">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-month">
-                                3. Mois
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-start-date">
+                                3. Du (début)
                             </label>
-                            <input id="f-month" type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"
+                            <input id="f-start-date" type="date" name="start_date" value="{{ $currentReportStart }}" onchange="this.form.submit()"
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
                         </div>
 
-                        {{-- 4. Jour X (fin de rapport à partir du 5) --}}
+                        {{-- 4. Date de fin (jour X) --}}
                         <div class="lg:col-span-3">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-end-date">
-                                4. Jusqu'au jour X (depuis le 5)
+                                4. Au (jour X)
                             </label>
                             <input id="f-end-date" type="date" name="end_date" value="{{ $currentReportEnd }}" onchange="this.form.submit()"
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
@@ -226,7 +227,7 @@
                                 Afficher
                             </button>
 
-                            @if ($employeeId || $date !== today()->toDateString() || request()->has('end_date'))
+                            @if ($activeEmployeeId || $date !== today()->toDateString() || request()->hasAny(['start_date', 'end_date']))
                                 <a href="{{ route('presence.index') }}" title="Réinitialiser les filtres"
                                    class="px-3 py-2.5 rounded-xl border border-gray-200 text-slate-600 hover:bg-gray-50 text-sm font-medium transition flex items-center justify-center">
                                     <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
@@ -317,7 +318,7 @@
                     </div>
                 </section>
 
-                {{-- RAPPORT EMPLOYÉ : DU 5 DU MOIS JUSQU'AU JOUR X --}}
+                {{-- RAPPORT EMPLOYÉ : DU 5 NOVEMBRE AU 5 DÉCEMBRE (OU PLAGE CHOISIE) --}}
                 @if ($selectedEmployee)
                     @php
                         $selectedName = trim(($selectedEmployee->name ?? '') . ' ' . ($selectedEmployee->prenoms ?? ''));
@@ -452,7 +453,7 @@
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white">
                         <option value="">-- Choisir un employé --</option>
                         @foreach ($employees as $employee)
-                            <option value="{{ $employee->id }}" @selected((string) $employeeId === (string) $employee->id)>
+                            <option value="{{ $employee->id }}" @selected((string) $activeEmployeeId === (string) $employee->id)>
                                 {{ trim(($employee->name ?? '') . ' ' . ($employee->prenoms ?? '')) }}
                                 @if($employee->poste) ({{ $employee->poste }}) @endif
                             </option>
@@ -462,12 +463,12 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Mois</label>
-                        <input type="month" name="month" value="{{ $month }}"
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Date de début</label>
+                        <input type="date" name="start_date" value="{{ $currentReportStart }}"
                                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jusqu'au jour X (date de fin)</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Date de fin (jour X)</label>
                         <input type="date" name="end_date" value="{{ $currentReportEnd }}"
                                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white">
                     </div>
@@ -488,6 +489,9 @@
             <form method="POST" action="{{ route('presence.reports.send') }}" class="border-t border-gray-100 pt-4 flex items-center justify-between gap-3">
                 @csrf
                 <input type="hidden" name="end_date" value="{{ $currentReportEnd }}">
+                @if ($activeEmployeeId)
+                    <input type="hidden" name="user_id" value="{{ $activeEmployeeId }}">
+                @endif
                 <span class="text-xs text-slate-muted">Envoi automatique chaque <strong>5 du mois</strong> à 08:00.</span>
                 <button type="submit"
                         class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium shrink-0">
