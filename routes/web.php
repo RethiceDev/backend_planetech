@@ -25,6 +25,7 @@ use App\Http\Controllers\EmployeeController;
  Route::middleware('role:admin')->group(function () {
     Route::get('/presence', [PresenceController::class, 'index'])->name('presence.index');
     Route::put('/presence/settings', [PresenceController::class, 'updateSettings'])->name('presence.settings');
+    Route::post('/presence/reports/send', [PresenceController::class, 'sendMonthlyReportsNow'])->name('presence.reports.send');
 });
 
 // Dans le groupe middleware(['auth', 'role:admin']) :

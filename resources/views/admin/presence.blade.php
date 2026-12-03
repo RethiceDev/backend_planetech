@@ -43,6 +43,8 @@
             'qr_biometrie' => 'QR code',
             'qr_pin'       => 'QR code',
         ];
+        $currentReportStart = $reportStart ?? \Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->startOfMonth()->day(5)->toDateString();
+        $currentReportEnd   = $reportEnd ?? today()->toDateString();
     @endphp
 
     <div class="flex h-screen overflow-hidden">
@@ -88,6 +90,13 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
+                        <button type="button"
+                                onclick="document.getElementById('reportModal').classList.remove('hidden')"
+                                class="px-4 py-2.5 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-slate-800 text-sm font-medium transition flex items-center gap-2 shadow-sm">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-forest-700"></i>
+                            Rapport employé (5 → jour X)
+                        </button>
+
                         <a href="https://presence.planetechsarl.com/"
                            class="px-4 py-2.5 rounded-xl bg-forest-700 hover:bg-forest-900 text-white text-sm font-medium transition flex items-center gap-2 shadow-sm">
                             <i data-lucide="qr-code" class="w-4 h-4"></i>
@@ -159,15 +168,15 @@
                             <h2 class="text-sm font-bold text-slate-900">Filtrer les présences</h2>
                         </div>
                         <p class="text-xs text-slate-muted">
-                            Choisissez un employé et un mois pour afficher son bilan mensuel détaillé.
+                            Choisissez un employé, un mois et le jour X pour afficher le rapport du 5 au jour X.
                         </p>
                     </div>
 
-                    <form id="filterForm" method="GET" action="/presence"
+                    <form id="filterForm" method="GET" action="{{ route('presence.index') }}"
                           class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
 
                         {{-- 1. Employé --}}
-                        <div class="lg:col-span-4">
+                        <div class="lg:col-span-3">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-emp">
                                 1. Employé
                             </label>
@@ -183,20 +192,29 @@
                         </div>
 
                         {{-- 2. Date du jour --}}
-                        <div class="lg:col-span-3">
+                        <div class="lg:col-span-2">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-date">
-                                2. Date (feuille du jour)
+                                2. Date (jour)
                             </label>
                             <input id="f-date" type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
                         </div>
 
-                        {{-- 3. Mois pour l'historique --}}
-                        <div class="lg:col-span-3">
+                        {{-- 3. Mois --}}
+                        <div class="lg:col-span-2">
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-month">
-                                3. Mois (bilan individuel)
+                                3. Mois
                             </label>
                             <input id="f-month" type="month" name="month" value="{{ $month }}" onchange="this.form.submit()"
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
+                        </div>
+
+                        {{-- 4. Jour X (fin de rapport à partir du 5) --}}
+                        <div class="lg:col-span-3">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="f-end-date">
+                                4. Jusqu'au jour X (depuis le 5)
+                            </label>
+                            <input id="f-end-date" type="date" name="end_date" value="{{ $currentReportEnd }}" onchange="this.form.submit()"
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-700 focus:outline-none focus:border-forest-700 bg-white">
                         </div>
 
@@ -208,8 +226,8 @@
                                 Afficher
                             </button>
 
-                            @if ($employeeId || $date !== today()->toDateString())
-                                <a href="/presence" title="Réinitialiser les filtres"
+                            @if ($employeeId || $date !== today()->toDateString() || request()->has('end_date'))
+                                <a href="{{ route('presence.index') }}" title="Réinitialiser les filtres"
                                    class="px-3 py-2.5 rounded-xl border border-gray-200 text-slate-600 hover:bg-gray-50 text-sm font-medium transition flex items-center justify-center">
                                     <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                                 </a>
@@ -265,8 +283,8 @@
                                                     Absent
                                                 </span>
                                             @elseif ($a->status === 'late')
-                                                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">
-                                                    Present(e)
+                                                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold">
+                                                    En retard
                                                 </span>
                                             @else
                                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">
@@ -299,22 +317,26 @@
                     </div>
                 </section>
 
-                {{-- HISTORIQUE MENSUEL POUR UN EMPLOYÉ X --}}
+                {{-- RAPPORT EMPLOYÉ : DU 5 DU MOIS JUSQU'AU JOUR X --}}
                 @if ($selectedEmployee)
                     @php
                         $selectedName = trim(($selectedEmployee->name ?? '') . ' ' . ($selectedEmployee->prenoms ?? ''));
-                        $monthLabel = \Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->translatedFormat('F Y');
+                        $startFormatted = \Illuminate\Support\Carbon::parse($currentReportStart)->format('d/m/Y');
+                        $endFormatted   = \Illuminate\Support\Carbon::parse($currentReportEnd)->format('d/m/Y');
                     @endphp
                     <section class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                         <div class="px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h2 class="font-bold text-slate-900 text-base capitalize">
-                                    Bilan mensuel : {{ $selectedName }} — {{ $monthLabel }}
+                                <h2 class="font-bold text-slate-900 text-base">
+                                    Rapport : {{ $selectedName }} — du {{ $startFormatted }} au {{ $endFormatted }}
                                 </h2>
                                 <p class="text-xs text-slate-muted mt-0.5">
                                     {{ $monthlySummary['days_present'] }} jour(s) pointé(s)
-                                    - {{ $monthlySummary['days_ontime'] }} à l'heure
-                                    - {{ $monthlySummary['days_late'] }} en retard
+                                    · {{ $monthlySummary['days_ontime'] }} à l'heure
+                                    · {{ $monthlySummary['days_late'] }} en retard
+                                    @if (isset($monthlySummary['days_absent_estimate']))
+                                        · {{ $monthlySummary['days_absent_estimate'] }} absence(s) estimée(s)
+                                    @endif
                                 </p>
                             </div>
                         </div>
@@ -326,6 +348,7 @@
                                         <th class="px-6 py-3.5">Date</th>
                                         <th class="px-6 py-3.5">Statut</th>
                                         <th class="px-6 py-3.5">Arrivée</th>
+                                        <th class="px-6 py-3.5">Départ</th>
                                         <th class="px-6 py-3.5">Poste</th>
                                         <th class="px-6 py-3.5">Méthode</th>
                                     </tr>
@@ -338,8 +361,8 @@
                                             </td>
                                             <td class="px-6 py-3.5">
                                                 @if ($item->status === 'late')
-                                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">
-                                                        Présent(e)
+                                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold">
+                                                        En retard
                                                     </span>
                                                 @else
                                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">
@@ -348,6 +371,7 @@
                                                 @endif
                                             </td>
                                             <td class="px-6 py-3.5 tabular-nums text-slate-700">{{ $item->check_in_at?->format('H:i') ?? '—' }}</td>
+                                            <td class="px-6 py-3.5 tabular-nums text-slate-700">{{ $item->check_out_at?->format('H:i') ?? '—' }}</td>
                                             <td class="px-6 py-3.5 text-slate-700">{{ $item->user?->poste ?? $selectedEmployee->poste ?? '—' }}</td>
                                             <td class="px-6 py-3.5 text-slate-600">
                                                 {{ $methods[$item->check_in_method] ?? $item->check_in_method }}
@@ -358,8 +382,8 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="5" class="px-6 py-10 text-center text-slate-muted">
-                                                Aucune présence enregistrée pour {{ $selectedName }} sur {{ $monthLabel }}.
+                                            <td colspan="6" class="px-6 py-10 text-center text-slate-muted">
+                                                Aucune présence enregistrée pour {{ $selectedName }} du {{ $startFormatted }} au {{ $endFormatted }}.
                                             </td>
                                         </tr>
                                     @endforelse
@@ -384,7 +408,7 @@
                             </div>
                         </div>
 
-                        <form method="POST" action="/presence/settings" class="flex flex-wrap items-end gap-3">
+                        <form method="POST" action="{{ route('presence.settings') }}" class="flex flex-wrap items-end gap-3">
                             @csrf
                             @method('PUT')
                             <div>
@@ -408,6 +432,69 @@
 
         </div>
 
+    </div>
+
+    {{-- MODAL RAPPORT EMPLOYÉ (DU 5 AU JOUR X) + ENVOI MAIL --}}
+    <div id="reportModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-5">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+                <h3 class="text-base font-bold text-slate-900">Rapport individuel (du 5 au jour X)</h3>
+                <button type="button" onclick="document.getElementById('reportModal').classList.add('hidden')"
+                        class="text-slate-400 hover:text-slate-700">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form method="GET" action="{{ route('presence.index') }}" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Employé</label>
+                    <select name="employee_id" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white">
+                        <option value="">-- Choisir un employé --</option>
+                        @foreach ($employees as $employee)
+                            <option value="{{ $employee->id }}" @selected((string) $employeeId === (string) $employee->id)>
+                                {{ trim(($employee->name ?? '') . ' ' . ($employee->prenoms ?? '')) }}
+                                @if($employee->poste) ({{ $employee->poste }}) @endif
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Mois</label>
+                        <input type="month" name="month" value="{{ $month }}"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Jusqu'au jour X (date de fin)</label>
+                        <input type="date" name="end_date" value="{{ $currentReportEnd }}"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="document.getElementById('reportModal').classList.add('hidden')"
+                            class="px-4 py-2 rounded-xl border border-gray-200 text-sm text-slate-600">
+                        Annuler
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 rounded-xl bg-forest-700 hover:bg-forest-900 text-white text-sm font-medium">
+                        Afficher le rapport
+                    </button>
+                </div>
+            </form>
+
+            <form method="POST" action="{{ route('presence.reports.send') }}" class="border-t border-gray-100 pt-4 flex items-center justify-between gap-3">
+                @csrf
+                <input type="hidden" name="end_date" value="{{ $currentReportEnd }}">
+                <span class="text-xs text-slate-muted">Envoi automatique chaque <strong>5 du mois</strong> à 08:00.</span>
+                <button type="submit"
+                        class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium shrink-0">
+                    Envoyer par mail maintenant
+                </button>
+            </form>
+        </div>
     </div>
 
     <script>
