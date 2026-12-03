@@ -265,8 +265,8 @@
                                     <th class="px-6 py-3.5">Matricule</th>
                                     <th class="px-6 py-3.5">Poste</th>
                                     <th class="px-6 py-3.5">Statut</th>
-                                    <th class="px-6 py-3.5">Arrivée</th>
-                                    <th class="px-6 py-3.5">Départ</th>
+                                    <th class="px-6 py-3.5">Arrivée (1er scan)</th>
+                                    <th class="px-6 py-3.5">Départ (2e scan)</th>
                                     <th class="px-6 py-3.5">Méthode</th>
                                 </tr>
                             </thead>
@@ -331,8 +331,6 @@
                                 </h2>
                                 <p class="text-xs text-slate-muted mt-0.5">
                                     {{ $monthlySummary['days_present'] }} jour(s) pointé(s)
-                                    · {{ $monthlySummary['days_ontime'] }} à l'heure
-                                    · {{ $monthlySummary['days_late'] }} en retard
                                     @if (isset($monthlySummary['days_absent_estimate']))
                                         · {{ $monthlySummary['days_absent_estimate'] }} absence(s)
                                     @endif
@@ -346,8 +344,8 @@
                                     <tr>
                                         <th class="px-6 py-3.5">Date</th>
                                         <th class="px-6 py-3.5">Statut</th>
-                                        <th class="px-6 py-3.5">Arrivée</th>
-                                        <th class="px-6 py-3.5">Départ</th>
+                                        <th class="px-6 py-3.5">Arrivée (1er scan)</th>
+                                        <th class="px-6 py-3.5">Départ (2e scan)</th>
                                         <th class="px-6 py-3.5">Poste</th>
                                         <th class="px-6 py-3.5">Méthode</th>
                                     </tr>
@@ -379,7 +377,7 @@
                                             <td class="px-6 py-3.5 text-slate-600">
                                                 @if ($item)
                                                     {{ $methods[$item->check_in_method] ?? $item->check_in_method }}
-                                                    @if ($item->check_out_method && ($methods[$item->check_out_method] ?? $a->check_out_method) !== ($methods[$item->check_in_method] ?? $item->check_in_method))
+                                                    @if ($item->check_out_method && ($methods[$item->check_out_method] ?? $item->check_out_method) !== ($methods[$item->check_in_method] ?? $item->check_in_method))
                                                         <span class="text-slate-400">/ {{ $methods[$item->check_out_method] ?? $item->check_out_method }}</span>
                                                     @endif
                                                 @else
@@ -410,7 +408,7 @@
                             <div>
                                 <h2 class="text-base font-bold text-slate-900">Paramètres de pointage</h2>
                                 <p class="text-xs text-slate-muted mt-0.5">
-                                    Tout pointage effectué après cette heure est automatiquement marqué « En retard ».
+                                    Heure limite de référence configurée : {{ substr($setting->late_time, 0, 5) }}.
                                 </p>
                             </div>
                         </div>
