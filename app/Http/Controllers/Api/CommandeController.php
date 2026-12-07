@@ -26,15 +26,11 @@ class CommandeController extends Controller
             'telephone' => ['required', 'string', 'max:50'],
 
             'items' => ['required', 'array', 'min:1', 'max:100'],
-
-            // Ligne du catalogue (panier de la boutique) : product_id fourni.
             'items.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
-
-            // Ligne libre (commande par liste) : désignation obligatoire
-            // quand il n'y a pas de product_id.
             'items.*.designation' => ['required_without:items.*.product_id', 'nullable', 'string', 'max:255'],
-
             'items.*.quantite' => ['required', 'integer', 'min:1', 'max:100000'],
+            'items.*.prix_unitaire' => ['nullable', 'numeric', 'min:0'],
+            'items.*.sur_devis' => ['nullable', 'boolean'],
         ], [
             'items.*.designation.required_without' => 'Chaque article doit avoir une désignation.',
             'items.*.quantite.required' => 'Chaque article doit avoir une quantité.',
@@ -55,31 +51,45 @@ class CommandeController extends Controller
                     : null,
                 'email' => $validated['email'],
                 'telephone' => $validated['telephone'],
-                // Le total sera calculé par l'admin lors de l'envoi du devis.
+                // Le total final / pro forma est validé et géré depuis le tableau de bord admin.
                 'total' => null,
                 'statut' => 'recue',
             ]);
 
             foreach ($validated['items'] as $item) {
+                $disponible = null;
+
                 if (!empty($item['product_id'])) {
-                    // Article du catalogue
                     $produit = Product::findOrFail($item['product_id']);
                     $productId = $produit->id;
-                    $designation = $produit->name;
+                    $designation = !empty($item['designation'])
+                        ? trim($item['designation'])
+                        : $produit->name;
+
+                    // On enregistre l'état de disponibilité connu au moment de la commande
+                    // tout en permettant à l'admin de le modifier librement ensuite.
+                    $disponible = (bool) $produit->stock;
+                    $prixCatalogue = $produit->price !== null && (float) $produit->price > 0
+                        ? (float) $produit->price
+                        : null;
+                    $surDevis = $prixCatalogue === null;
                 } else {
-                    // Article libre saisi par le client
                     $productId = null;
                     $designation = trim($item['designation']);
+                    $prixCatalogue = null;
+                    $surDevis = true;
                 }
 
                 $commande->items()->create([
                     'product_id' => $productId,
                     'designation' => $designation,
                     'quantite' => (int) $item['quantite'],
-                    // Prix et disponibilité renseignés plus tard par l'admin.
-                    'prix_unitaire' => null,
-                    'total_ligne' => null,
-                    'disponible' => null,
+                    'prix_unitaire' => $prixCatalogue,
+                    'total_ligne' => $prixCatalogue !== null
+                        ? $prixCatalogue * (int) $item['quantite']
+                        : null,
+                    'sur_devis' => $surDevis,
+                    'disponible' => $disponible,
                 ]);
             }
 
@@ -88,11 +98,6 @@ class CommandeController extends Controller
 
         $commande->load('items');
 
-        /*
-        |--------------------------------------------------------------------------
-        | GÉNÉRATION DU PDF (bon de commande, sans prix)
-        |--------------------------------------------------------------------------
-        */
         $pdfData = null;
 
         try {
@@ -104,32 +109,17 @@ class CommandeController extends Controller
             Log::error('Erreur génération PDF commande: ' . $e->getMessage());
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | EMAIL PLANETECH (ADMIN)
-        |--------------------------------------------------------------------------
-        */
         if ($pdfData !== null) {
             try {
                 $emailPlanetech = config('mail.admin_address') ?? config('mail.from.address');
-
                 Mail::to($emailPlanetech)->send(new CommandeAdminMail($commande, $pdfData));
-
                 Log::info('Email PLANETECH envoyé avec succès à ' . $emailPlanetech);
             } catch (\Throwable $e) {
                 Log::error('Erreur envoi email PLANETECH : ' . $e->getMessage());
             }
-        }
 
-        /*
-        |--------------------------------------------------------------------------
-        | EMAIL CLIENT (confirmation de réception, sans prix)
-        |--------------------------------------------------------------------------
-        */
-        if ($pdfData !== null) {
             try {
                 Mail::to($commande->email)->send(new CommandeConfirmationMail($commande, $pdfData));
-
                 Log::info('Email client avec PDF envoyé avec succès à ' . $commande->email);
             } catch (\Throwable $e) {
                 Log::error('Erreur envoi email client : ' . $e->getMessage());
@@ -138,7 +128,7 @@ class CommandeController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Votre demande a bien été enregistrée. Nous vous contacterons avec la disponibilité et les prix.',
+            'message' => 'Votre demande a bien été enregistrée. Nous vous contacterons avec la disponibilité, les prix et la pro forma si nécessaire.',
             'reference' => $commande->reference,
             'commande' => $commande,
         ], 201);
