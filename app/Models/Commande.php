@@ -11,15 +11,14 @@ class Commande extends Model
 
     protected $table = 'commandes';
 
-    // Dans App\Models\Commande
-
     protected $fillable = [
         'reference',
         'type_client',
         'nom',
+        'quartier',
         'raison_sociale',
-        'email',
         'telephone',
+        'whatsapp',
         'total',
         'statut',
         'numero_bc',
@@ -29,21 +28,16 @@ class Commande extends Model
         'delai_paiement',
     ];
 
-    /**
-     * Une commande peut avoir plusieurs bordereaux de livraison (partiels ou total).
-     */
     public function livraisons()
     {
         return $this->hasMany(Livraison::class, 'commande_id');
     }
+
     protected $casts = [
         'total' => 'decimal:2',
         'date_bc' => 'date',
     ];
 
-    /**
-     * Une commande possède plusieurs lignes.
-     */
     public function items()
     {
         return $this->hasMany(
@@ -51,5 +45,4 @@ class Commande extends Model
             'commande_id'
         );
     }
-
 }

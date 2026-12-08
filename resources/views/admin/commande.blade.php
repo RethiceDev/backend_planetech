@@ -49,7 +49,7 @@
                 <div>
                     <h1 class="mt-1 text-2xl font-bold text-slate-900">Les Bons de Commandes</h1>
                     <p class="mt-1 text-sm text-slate-500">
-                        Vérifiez la disponibilité, renseignez les prix et envoyez le devis au client.
+                        Vérifiez la disponibilité, renseignez les prix et envoyez la pro forma sur WhatsApp.
                     </p>
                 </div>
             </div>
@@ -160,7 +160,7 @@
                             name="recherche"
                             type="text"
                             value="{{ $recherche }}"
-                            placeholder="N° commande, client, email..."
+                            placeholder="N° commande, client, WhatsApp..."
                             autocomplete="off"
                             class="w-full rounded-xl border border-gray-200 py-2.5 pl-10 pr-4 text-xs outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                         >
@@ -229,6 +229,8 @@
                                     ? $commande->raison_sociale
                                     : $commande->nom;
 
+                                $whatsappClient = $commande->whatsapp ?: $commande->telephone;
+
                                 $initiales = collect(preg_split('/\s+/', trim($nomClient)))
                                     ->filter()
                                     ->take(2)
@@ -280,9 +282,15 @@
                                                 </p>
                                             @endif
 
-                                            <p class="max-w-[220px] truncate text-[10px] text-slate-400">
-                                                {{ $commande->email }}
+                                            <p class="max-w-[220px] truncate text-[10px] text-emerald-700 font-medium">
+                                                WhatsApp : {{ $whatsappClient ?: 'Non renseigné' }}
                                             </p>
+
+                                            @if(!empty($commande->quartier))
+                                                <p class="max-w-[220px] truncate text-[10px] text-slate-400">
+                                                    Quartier : {{ $commande->quartier }}
+                                                </p>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>
@@ -328,7 +336,6 @@
                                     <div class="inline-flex items-center gap-2 justify-end">
 
                                         @if(!$proformaDispo)
-                                            {{-- Commande nouvelle / non chiffrée : invitation à chiffrer et voir l'état initial --}}
                                             <a
                                                 href="{{ route('commandes.show', $commande->id) }}"
                                                 class="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
@@ -337,7 +344,6 @@
                                                 Etablissez la proforma
                                             </a>
                                         @else
-                                            {{-- Proforma disponible : accès au document et au suivi du BC/Livraisons --}}
                                             <a
                                                 href="{{ route('commande.proforma', $commande) }}"
                                                 target="_blank"
@@ -405,7 +411,6 @@
 
                 </div>
 
-                {{-- PAGINATION --}}
                 @if($commandes->hasPages())
 
                     <div class="border-t border-gray-100 bg-white px-6 py-4">
@@ -495,10 +500,7 @@
 </div>
 
 
-{{-- =============================================================
-     MODAL COMMANDE / DEVIS
-============================================================= --}}
-
+{{-- MODAL COMMANDE / PRO FORMA WHATSAPP --}}
 <div id="commandeModal" class="fixed inset-0 z-50 hidden" aria-hidden="true">
 
     <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="fermerCommande()"></div>
@@ -507,7 +509,6 @@
 
         <div class="relative flex h-[92vh] w-full max-w-5xl min-h-0 flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
 
-            {{-- HEADER --}}
             <div class="flex shrink-0 items-center justify-between border-b border-gray-100 bg-white px-6 py-5">
 
                 <div class="min-w-0">
@@ -528,7 +529,6 @@
 
             </div>
 
-            {{-- INFOS CLIENT --}}
             <div class="grid shrink-0 grid-cols-1 gap-4 border-b border-gray-100 bg-gray-50 p-5 md:grid-cols-3">
 
                 <div>
@@ -538,18 +538,17 @@
                 </div>
 
                 <div>
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Email</p>
-                    <p id="modalEmail" class="mt-1 break-all text-xs text-slate-700">-</p>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Quartier / Adresse</p>
+                    <p id="modalQuartier" class="mt-1 text-xs text-slate-700">-</p>
                 </div>
 
                 <div>
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Téléphone</p>
-                    <p id="modalTelephone" class="mt-1 text-xs text-slate-700">-</p>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Numéro WhatsApp</p>
+                    <p id="modalTelephone" class="mt-1 text-xs font-bold text-emerald-800">-</p>
                 </div>
 
             </div>
 
-            {{-- CORPS --}}
             <div class="min-h-0 flex-1 overflow-y-auto">
 
                 <div class="p-5 sm:p-6">
@@ -598,45 +597,41 @@
 
             </div>
 
-            {{-- FOOTER --}}
             <div class="relative z-20 shrink-0 border-t border-gray-200 bg-white px-4 py-4 shadow-[0_-8px_20px_rgba(15,23,42,0.05)] sm:px-6">
 
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 
                     <div class="flex items-start gap-3">
-                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-                            <i data-lucide="clipboard-check" class="h-4 w-4"></i>
+                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                            <i data-lucide="message-circle" class="h-4 w-4"></i>
                         </div>
 
                         <div>
-                            <p class="text-xs font-semibold text-slate-700">Envoi du devis</p>
+                            <p class="text-xs font-semibold text-slate-700">Envoi de la pro forma sur WhatsApp</p>
                             <p class="mt-0.5 max-w-md text-[11px] leading-relaxed text-slate-400">
-                                Le client recevra par email la disponibilité de chaque article
-                                et les prix que vous avez saisis.
+                                Ouvre WhatsApp avec le numéro du client et le message prêt. Vous pourrez joindre votre PDF manuellement.
                             </p>
                         </div>
                     </div>
 
-                    <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                    <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
 
                         <button
                             type="button"
                             onclick="fermerCommande()"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-xs font-semibold text-gray-600 shadow-sm transition hover:bg-gray-50"
-                         >
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs font-semibold text-gray-600 shadow-sm transition hover:bg-gray-50"
+                        >
                             <i data-lucide="x" class="h-4 w-4"></i>
                             Fermer
                         </button>
-
-
 
                         <a
                             id="btnVoirProforma"
                             href="#"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="hidden items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-2.5 text-xs font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-100"
-                            >
+                            class="hidden items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-100"
+                        >
                             <i data-lucide="eye" class="h-4 w-4"></i>
                             Voir la proforma
                         </a>
@@ -645,22 +640,31 @@
                             id="btnImprimerProforma"
                             type="button"
                             data-print-url="#"
-                            class="btn-print hidden items-center justify-center gap-2 rounded-xl border border-forest-700/30 bg-white px-5 py-2.5 text-xs font-semibold text-forest-700 shadow-sm transition hover:bg-emerald-50 disabled:opacity-60"
-                         >
+                            class="btn-print hidden items-center justify-center gap-2 rounded-xl border border-forest-700/30 bg-white px-4 py-2.5 text-xs font-semibold text-forest-700 shadow-sm transition hover:bg-emerald-50 disabled:opacity-60"
+                        >
                             <i data-lucide="printer" class="h-4 w-4 print-icon"></i>
                             <span class="print-spinner hidden h-4 w-4 animate-spin rounded-full border-2 border-forest-700 border-t-transparent"></span>
                             <span class="print-label">Imprimer</span>
                         </button>
 
-
                         <button
-                            id="btnEnvoyerDevis"
+                            id="btnEnregistrerDevis"
                             type="button"
                             onclick="envoyerDevis()"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-700 bg-white px-4 py-2.5 text-xs font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            <i data-lucide="send" class="h-4 w-4"></i>
-                            Envoyer la Proforma
+                            <i data-lucide="save" class="h-4 w-4"></i>
+                            Enregistrer le chiffrage
+                        </button>
+
+                        <button
+                            id="btnEnvoyerProformaWhatsApp"
+                            type="button"
+                            onclick="envoyerProformaSurWhatsApp()"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <i data-lucide="message-circle" class="h-4 w-4"></i>
+                            Envoyer la pro forma sur WhatsApp
                         </button>
 
                     </div>
@@ -680,13 +684,9 @@
     window.commandesData = @json($commandesData);
 </script>
 
-
 <script>
-
-
-
-
     let commandeActuelleId = null;
+    let totalCalculeActuel = 0;
 
     const modal = document.getElementById('commandeModal');
     const formulaireFiltres = document.getElementById('filtresCommandes');
@@ -694,7 +694,6 @@
     const inputStatut = document.getElementById('statutFiltre');
     const boutonsStatut = document.querySelectorAll('.filtre-statut');
 
-    /* FILTRE STATUT */
     boutonsStatut.forEach(function (bouton) {
         bouton.addEventListener('click', function () {
             inputStatut.value = this.dataset.statut || 'toutes';
@@ -702,9 +701,7 @@
         });
     });
 
-    /* RECHERCHE */
     let timerRecherche = null;
-
     inputRecherche.addEventListener('input', function () {
         clearTimeout(timerRecherche);
         timerRecherche = setTimeout(function () {
@@ -712,23 +709,34 @@
         }, 500);
     });
 
-    /* UTILITAIRES */
     function escapeHtml(value) {
         const div = document.createElement('div');
         div.textContent = value ?? '';
         return div.innerHTML;
     }
 
-    function formatFCFA(nombre) {
+    function formatMontantEspaces(nombre) {
         return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
-            .format(Number(nombre || 0)) + ' FCFA';
+            .format(Math.round(Number(nombre || 0)))
+            .replace(/\u202f|\u00a0/g, ' ');
+    }
+
+    function formatFCFA(nombre) {
+        return formatMontantEspaces(nombre) + ' FCFA';
     }
 
     function obtenirTokenCSRF() {
         return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
     }
 
-    /* RECALCUL DES TOTAUX EN DIRECT */
+    function normaliserNumeroWhatsAppClient(numeroBrut) {
+        const chiffres = String(numeroBrut || '').replace(/\D+/g, '');
+        if (!chiffres) return '';
+        if (chiffres.length === 8) return '229' + chiffres;
+        if (chiffres.length === 10 && chiffres.startsWith('01')) return '229' + chiffres;
+        return chiffres;
+    }
+
     function recalculer() {
         let total = 0;
 
@@ -742,7 +750,6 @@
 
             input.disabled = !disponible;
             input.classList.toggle('bg-gray-100', !disponible);
-
             ligne.classList.toggle('bg-red-50/40', !disponible);
 
             const prix = Number(input.value || 0);
@@ -756,13 +763,24 @@
             }
         });
 
+        totalCalculeActuel = total;
         document.getElementById('modalTotal').textContent = formatFCFA(total);
     }
 
-    /* OUVRIR COMMANDE */
+    function mettreAJourEtatBoutonWhatsApp(commande) {
+        const btnWa = document.getElementById('btnEnvoyerProformaWhatsApp');
+        const numeroClient = normaliserNumeroWhatsAppClient(commande?.whatsapp || commande?.telephone);
+
+        if (!numeroClient) {
+            btnWa.disabled = true;
+            btnWa.title = 'Numéro WhatsApp client manquant';
+        } else {
+            btnWa.disabled = false;
+            btnWa.title = 'Envoyer la pro forma sur le WhatsApp du client (' + numeroClient + ')';
+        }
+    }
+
     function ouvrirCommande(id) {
-
-
         const commande = window.commandesData[id];
 
         if (!commande) {
@@ -780,12 +798,14 @@
             ? 'Contact : ' + commande.nom
             : 'Particulier';
 
+        const whatsappAffiche = commande.whatsapp || commande.telephone || 'Aucun numéro WhatsApp';
+
         document.getElementById('modalReference').textContent = commande.reference || '-';
         document.getElementById('modalCommandeId').textContent = 'Commande #' + commande.id;
         document.getElementById('modalClient').textContent = client || '-';
         document.getElementById('modalContact').textContent = contact;
-        document.getElementById('modalEmail').textContent = commande.email || '-';
-        document.getElementById('modalTelephone').textContent = commande.telephone || '-';
+        document.getElementById('modalQuartier').textContent = commande.quartier || '-';
+        document.getElementById('modalTelephone').textContent = whatsappAffiche;
 
         const articles = Array.isArray(commande.items) ? commande.items : [];
 
@@ -808,10 +828,7 @@
             `;
         } else {
             conteneur.innerHTML = articles.map(function (item) {
-
-                // Par défaut : disponible, sauf si l'admin a déjà indiqué le contraire.
                 const disponible = item.disponible !== false;
-
                 const prix = item.prix_unitaire !== null && item.prix_unitaire !== undefined
                     ? item.prix_unitaire
                     : '';
@@ -822,7 +839,6 @@
                         data-quantite="${Number(item.quantite)}"
                         class="transition"
                     >
-
                         <td class="px-4 py-4">
                             <p class="text-xs font-semibold text-slate-800">
                                 ${escapeHtml(item.designation)}
@@ -858,7 +874,6 @@
                         <td class="cellule-total px-4 py-4 text-right text-xs font-bold text-slate-900">
                             -
                         </td>
-
                     </tr>
                 `;
             }).join('');
@@ -868,21 +883,18 @@
                 el.addEventListener('change', recalculer);
             });
         }
-        /* BOUTONS PROFORMA */
-const proformaDispo = commande.proforma_disponible === true;
-const btnVoir = document.getElementById('btnVoirProforma');
-const btnImprimer = document.getElementById('btnImprimerProforma');
-const btnEnvoyer = document.getElementById('btnEnvoyerDevis');
 
-btnVoir.href = commande.proforma_url || '#';
-btnVoir.classList.toggle('hidden', !proformaDispo);
+        const proformaDispo = commande.proforma_disponible === true;
+        const btnVoir = document.getElementById('btnVoirProforma');
+        const btnImprimer = document.getElementById('btnImprimerProforma');
 
-btnImprimer.dataset.printUrl = (commande.proforma_url || '#') + '?t=' + Date.now();
-btnImprimer.classList.toggle('hidden', !proformaDispo);
+        btnVoir.href = commande.proforma_url || '#';
+        btnVoir.classList.toggle('hidden', !proformaDispo);
 
-// Libellé du bouton d'envoi selon que le devis a déjà été envoyé ou non
-const dejaEnvoye = commande.total !== null && commande.total !== undefined;
-btnEnvoyer.lastChild.textContent = dejaEnvoye ? ' Renvoyer la Proforma' : ' Envoyer la Proforma';
+        btnImprimer.dataset.printUrl = (commande.proforma_url || '#') + '?t=' + Date.now();
+        btnImprimer.classList.toggle('hidden', !proformaDispo);
+
+        mettreAJourEtatBoutonWhatsApp(commande);
         recalculer();
 
         modal.classList.remove('hidden');
@@ -894,7 +906,6 @@ btnEnvoyer.lastChild.textContent = dejaEnvoye ? ' Renvoyer la Proforma' : ' Envo
         }
     }
 
-    /* FERMER COMMANDE */
     function fermerCommande() {
         modal.classList.add('hidden');
         modal.setAttribute('aria-hidden', 'true');
@@ -902,7 +913,38 @@ btnEnvoyer.lastChild.textContent = dejaEnvoye ? ' Renvoyer la Proforma' : ' Envo
         commandeActuelleId = null;
     }
 
-    /* ENVOYER LE DEVIS */
+    function envoyerProformaSurWhatsApp() {
+        if (!commandeActuelleId) return;
+        const commande = window.commandesData[commandeActuelleId];
+        if (!commande) return;
+
+        const numeroClient = normaliserNumeroWhatsAppClient(commande.whatsapp || commande.telephone);
+        if (!numeroClient) {
+            afficherNotification(
+                'Impossible d’envoyer la pro forma : aucun numéro WhatsApp n’est enregistré pour cette commande.',
+                'error'
+            );
+            return;
+        }
+
+        const nomClient = (commande.type_client === 'entreprise' && commande.raison_sociale
+            ? commande.raison_sociale
+            : commande.nom) || 'Client';
+
+        const montant = totalCalculeActuel > 0
+            ? totalCalculeActuel
+            : Number(commande.total || 0);
+
+        const message = [
+            `Bonjour ${nomClient}, voici votre pro forma PLANETECH Sarl.`,
+            `Total : ${formatMontantEspaces(montant)} FCFA`,
+            `Confirmez-vous pour qu'on lance la préparation ?`,
+        ].join('\n');
+
+        const url = `https://wa.me/${numeroClient}?text=${encodeURIComponent(message)}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
     async function envoyerDevis() {
         if (!commandeActuelleId) {
             return;
@@ -937,13 +979,13 @@ btnEnvoyer.lastChild.textContent = dejaEnvoye ? ' Renvoyer la Proforma' : ' Envo
             });
         }
 
-        const bouton = document.getElementById('btnEnvoyerDevis');
+        const bouton = document.getElementById('btnEnregistrerDevis');
         const texteOriginal = bouton.innerHTML;
 
         bouton.disabled = true;
         bouton.innerHTML = `
             <i data-lucide="loader-circle" class="h-4 w-4 animate-spin"></i>
-            Envoi...
+            Enregistrement...
         `;
 
         if (window.lucide) {
@@ -965,13 +1007,13 @@ btnEnvoyer.lastChild.textContent = dejaEnvoye ? ' Renvoyer la Proforma' : ' Envo
             const data = await response.json();
 
             if (!response.ok || !data.success) {
-                throw new Error(data.message || 'Impossible d\u2019envoyer le devis.');
+                throw new Error(data.message || 'Impossible d\u2019enregistrer le chiffrage.');
             }
 
             fermerCommande();
 
             afficherNotification(
-                data.message || 'Le devis a été envoyé au client.',
+                data.message || 'Le chiffrage a été enregistré.',
                 'success'
             );
 
@@ -980,10 +1022,10 @@ btnEnvoyer.lastChild.textContent = dejaEnvoye ? ' Renvoyer la Proforma' : ' Envo
             }, 1200);
 
         } catch (error) {
-            console.error('Erreur envoi devis :', error);
+            console.error('Erreur enregistrement devis :', error);
 
             afficherNotification(
-                error.message || 'Impossible d\u2019envoyer le devis.',
+                error.message || 'Impossible d\u2019enregistrer le chiffrage.',
                 'error'
             );
 
@@ -996,10 +1038,8 @@ btnEnvoyer.lastChild.textContent = dejaEnvoye ? ' Renvoyer la Proforma' : ' Envo
         }
     }
 
-    /* NOTIFICATION */
     function afficherNotification(message, type = 'success') {
         const ancienne = document.getElementById('notificationCommande');
-
         if (ancienne) {
             ancienne.remove();
         }
@@ -1052,75 +1092,69 @@ btnEnvoyer.lastChild.textContent = dejaEnvoye ? ' Renvoyer la Proforma' : ' Envo
         }, 5000);
     }
 
-    /* IMPRIMER LA PROFORMA */
-function imprimerProforma(bouton) {
-    const url = bouton.dataset.printUrl;
+    function imprimerProforma(bouton) {
+        const url = bouton.dataset.printUrl;
 
-    if (!url || url === '#') {
-        return;
+        if (!url || url === '#') {
+            return;
+        }
+
+        const icone = bouton.querySelector('.print-icon');
+        const spinner = bouton.querySelector('.print-spinner');
+        const label = bouton.querySelector('.print-label');
+
+        const finir = function () {
+            bouton.disabled = false;
+            icone.classList.remove('hidden');
+            spinner.classList.add('hidden');
+            label.textContent = 'Imprimer';
+        };
+
+        bouton.disabled = true;
+        icone.classList.add('hidden');
+        spinner.classList.remove('hidden');
+        label.textContent = 'Préparation...';
+
+        document.getElementById('iframeImpression')?.remove();
+
+        const iframe = document.createElement('iframe');
+        iframe.id = 'iframeImpression';
+        iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+        iframe.src = url;
+
+        iframe.onload = function () {
+            try {
+                iframe.contentWindow.focus();
+                iframe.contentWindow.print();
+            } catch (e) {
+                window.open(url, '_blank');
+            }
+            finir();
+        };
+
+        iframe.onerror = function () {
+            finir();
+            afficherNotification('Impossible de charger la proforma.', 'error');
+        };
+
+        document.body.appendChild(iframe);
     }
 
-    const icone = bouton.querySelector('.print-icon');
-    const spinner = bouton.querySelector('.print-spinner');
-    const label = bouton.querySelector('.print-label');
+    document.getElementById('btnImprimerProforma').addEventListener('click', function () {
+        imprimerProforma(this);
+    });
 
-    const finir = function () {
-        bouton.disabled = false;
-        icone.classList.remove('hidden');
-        spinner.classList.add('hidden');
-        label.textContent = 'Imprimer';
-    };
-
-    bouton.disabled = true;
-    icone.classList.add('hidden');
-    spinner.classList.remove('hidden');
-    label.textContent = 'Préparation...';
-
-    // iframe invisible qui charge le PDF puis lance l'impression
-    document.getElementById('iframeImpression')?.remove();
-
-    const iframe = document.createElement('iframe');
-    iframe.id = 'iframeImpression';
-    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-    iframe.src = url;
-
-    iframe.onload = function () {
-        try {
-            iframe.contentWindow.focus();
-            iframe.contentWindow.print();
-        } catch (e) {
-            // Repli : ouvrir le PDF dans un nouvel onglet
-            window.open(url, '_blank');
-        }
-        finir();
-    };
-
-    iframe.onerror = function () {
-        finir();
-        afficherNotification('Impossible de charger la proforma.', 'error');
-    };
-
-    document.body.appendChild(iframe);
-}
-
-document.getElementById('btnImprimerProforma').addEventListener('click', function () {
-    imprimerProforma(this);
-});
-
-    /* ESC */
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
             fermerCommande();
         }
     });
 
-    /* INIT */
     document.addEventListener('DOMContentLoaded', function () {
         if (window.lucide) {
             lucide.createIcons();
         }
     });
-
 </script>
 
 </body>

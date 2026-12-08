@@ -10,7 +10,6 @@ class CommandeItem extends Model
     use HasFactory;
 
     protected $table = 'commande_items';
-// Dans App\Models\CommandeItem
 
     protected $fillable = [
         'commande_id',
@@ -20,26 +19,22 @@ class CommandeItem extends Model
         'quantite_livree',
         'prix_unitaire',
         'total_ligne',
+        'sur_devis',
         'disponible',
     ];
 
-    /**
-     * Accesseur pour obtenir automatiquement le reste à livrer (quantite - quantite_livree).
-     */
     public function getQuantiteRestanteAttribute(): int
     {
         return max(0, (int) $this->quantite - (int) $this->quantite_livree);
     }
-    
-protected $casts = [
-    'prix_unitaire' => 'decimal:2',
-    'total_ligne' => 'decimal:2',
-    'disponible' => 'boolean',
-];
 
-    /**
-     * La ligne appartient à une commande.
-     */
+    protected $casts = [
+        'prix_unitaire' => 'decimal:2',
+        'total_ligne' => 'decimal:2',
+        'sur_devis' => 'boolean',
+        'disponible' => 'boolean',
+    ];
+
     public function commande()
     {
         return $this->belongsTo(
@@ -48,9 +43,6 @@ protected $casts = [
         );
     }
 
-    /**
-     * La ligne peut être liée à un produit.
-     */
     public function produit()
     {
         return $this->belongsTo(

@@ -2,14 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\CommandeDisponibiliteMail;
 use App\Models\Commande;
 use App\Support\NombreEnLettres;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 class CommandeController extends Controller
@@ -30,8 +28,9 @@ class CommandeController extends Controller
             $query->where(function ($q) use ($recherche) {
                 $q->where('reference', 'like', "%{$recherche}%")
                     ->orWhere('nom', 'like', "%{$recherche}%")
+                    ->orWhere('quartier', 'like', "%{$recherche}%")
                     ->orWhere('raison_sociale', 'like', "%{$recherche}%")
-                    ->orWhere('email', 'like', "%{$recherche}%")
+                    ->orWhere('whatsapp', 'like', "%{$recherche}%")
                     ->orWhere('telephone', 'like', "%{$recherche}%");
             });
         }
@@ -59,11 +58,6 @@ class CommandeController extends Controller
         $commandesEnCours = Commande::whereIn('statut', ['en_cours', 'en_traitement'])->count();
         $commandesTerminees = Commande::whereIn('statut', ['terminee', 'livree'])->count();
 
-        /*
-        | Données du modal : uniquement les commandes de la page affichée.
-        | Les prix et la disponibilité restent null tant que l'admin
-        | n'a pas envoyé le devis.
-        */
         $commandesData = [];
 
         foreach ($commandes as $commande) {
@@ -72,9 +66,10 @@ class CommandeController extends Controller
                 'reference' => $commande->reference,
                 'type_client' => $commande->type_client,
                 'nom' => $commande->nom,
+                'quartier' => $commande->quartier,
                 'raison_sociale' => $commande->raison_sociale,
-                'email' => $commande->email,
                 'telephone' => $commande->telephone,
+                'whatsapp' => $commande->whatsapp ?: $commande->telephone,
                 'total' => $commande->total !== null ? (float) $commande->total : null,
                 'statut' => $commande->statut,
 
@@ -94,6 +89,7 @@ class CommandeController extends Controller
                             'total_ligne' => $item->total_ligne !== null
                                 ? (float) $item->total_ligne
                                 : null,
+                            'sur_devis' => (bool) ($item->sur_devis ?? false),
                             'disponible' => $item->disponible === null
                                 ? null
                                 : (bool) $item->disponible,
@@ -118,8 +114,7 @@ class CommandeController extends Controller
 
     /**
      * Enregistre la disponibilité et les prix de chaque article,
-     * calcule le total, puis envoie le devis au client par email
-     * avec la proforma en PDF (qui est aussi conservée sur le serveur).
+     * calcule le total et génère la proforma PDF sur le serveur (sans envoi d'email).
      */
     public function envoyerDevis(Request $request, Commande $commande)
     {
@@ -139,8 +134,6 @@ class CommandeController extends Controller
             ], 422);
         }
 
-        // Toutes les lignes de la commande doivent être traitées,
-        // et uniquement celles de cette commande.
         $idsCommande = $commande->items->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
         $idsRecus = collect($validated['items'])->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
 
@@ -151,7 +144,6 @@ class CommandeController extends Controller
             ], 422);
         }
 
-        // Un article disponible doit avoir un prix.
         foreach ($validated['items'] as $itemData) {
             $disponible = filter_var($itemData['disponible'], FILTER_VALIDATE_BOOLEAN);
             $prix = $itemData['prix_unitaire'] ?? null;
@@ -186,6 +178,7 @@ class CommandeController extends Controller
                             'disponible' => true,
                             'prix_unitaire' => $prix,
                             'total_ligne' => $totalLigne,
+                            'sur_devis' => false,
                         ]);
                     } else {
                         $item->update([
@@ -213,19 +206,9 @@ class CommandeController extends Controller
         $commande->refresh();
         $commande->load('items');
 
-        /*
-        |--------------------------------------------------------------------------
-        | GÉNÉRATION DU PDF DE PROFORMA
-        |--------------------------------------------------------------------------
-        | Le PDF est généré même si le client n'a pas d'email : l'admin peut
-        | ainsi toujours le consulter, l'imprimer ou le transmettre autrement.
-        | Si la génération échoue, le devis part quand même par email (sans PDF)
-        | et l'admin en est informé dans le message de retour.
-        */
         $pdfData = null;
 
         try {
-            // Les prix saisis par l'admin sont considérés comme des prix HT.
             $tauxTva = 18;
             $montantHt = (int) round((float) $commande->total);
             $montantTva = (int) round($montantHt * $tauxTva / 100);
@@ -247,7 +230,6 @@ class CommandeController extends Controller
             Log::error('Erreur génération PDF proforma : ' . $e->getMessage());
         }
 
-        // Conserver la proforma pour pouvoir la revoir ou l'imprimer plus tard.
         $proformaEnregistree = false;
 
         if ($pdfData !== null) {
@@ -259,40 +241,18 @@ class CommandeController extends Controller
             }
         }
 
-        if (empty($commande->email)) {
-            return response()->json([
-                'success' => true,
-                'proforma_disponible' => $proformaEnregistree,
-                'proforma_url' => route('commande.proforma', $commande),
-                'message' => 'Devis enregistré, mais ce client n\'a pas d\'adresse email.',
-            ]);
-        }
-
-        try {
-            Mail::to($commande->email)->send(new CommandeDisponibiliteMail($commande, $pdfData));
-        } catch (\Throwable $e) {
-            Log::error('Erreur envoi devis client : ' . $e->getMessage());
-
-            return response()->json([
-                'success' => false,
-                'proforma_disponible' => $proformaEnregistree,
-                'proforma_url' => route('commande.proforma', $commande),
-                'message' => 'Devis enregistré, mais l\'email n\'a pas pu être envoyé au client. Réessayez.',
-            ], 500);
-        }
-
         return response()->json([
             'success' => true,
             'proforma_disponible' => $proformaEnregistree,
             'proforma_url' => route('commande.proforma', $commande),
             'message' => $pdfData !== null
-                ? 'Le devis a été enregistré et envoyé au client avec la proforma en PDF.'
-                : 'Le devis a été envoyé au client, mais le PDF de la proforma n\'a pas pu être généré (voir les logs).',
+                ? 'Chiffrage enregistré et proforma PDF prête. Vous pouvez maintenant l\'envoyer au client sur WhatsApp.'
+                : 'Chiffrage enregistré (vérifiez les logs si le PDF n\'a pas été généré).',
         ]);
     }
 
     /**
-     * Affiche (ou télécharge avec ?download=1) la proforma déjà envoyée.
+     * Affiche (ou télécharge avec ?download=1) la proforma enregistrée.
      */
     public function voirProforma(Request $request, Commande $commande)
     {
@@ -312,9 +272,6 @@ class CommandeController extends Controller
         ]);
     }
 
-    /**
-     * Chemin de la proforma sur le disque (nom de fichier nettoyé).
-     */
     private function cheminProforma(Commande $commande): string
     {
         $nom = preg_replace('/[^A-Za-z0-9_-]/', '-', (string) $commande->reference);
@@ -322,10 +279,6 @@ class CommandeController extends Controller
         return 'proformas/' . $nom . '.pdf';
     }
 
-    /**
-     * Logo en base64 pour Dompdf (le plus fiable pour les images).
-     * Place le logo dans public/images/logo.png, ou adapte le chemin ci-dessous.
-     */
     private function logoBase64(): ?string
     {
         $chemins = [
@@ -342,12 +295,6 @@ class CommandeController extends Controller
         return null;
     }
 
-    /**
-     * Signature + cachet de l'entreprise (image PNG à fond transparent).
-     * Fichier : storage/app/private/cachet-signature.png
-     * Il est volontairement hors du dossier public/ pour qu'il ne soit
-     * pas téléchargeable depuis le navigateur.
-     */
     private function cachetBase64(): ?string
     {
         $chemin = storage_path('app/private/cachet-signature.png');
@@ -370,7 +317,6 @@ class CommandeController extends Controller
             'items.*.quantite' => ['required', 'integer', 'min:0'],
         ]);
 
-        // 1. Mettre à jour les informations du BC
         $commande->update([
             'numero_bc' => $validated['numero_bc'],
             'date_bc' => $validated['date_bc'],
@@ -378,7 +324,6 @@ class CommandeController extends Controller
             'statut' => 'en_cours',
         ]);
 
-        // 2. Mettre à jour les quantités des articles validés par le client
         $nouveauTotal = 0;
         foreach ($validated['items'] as $itemData) {
             $item = $commande->items()->find($itemData['id']);
@@ -386,12 +331,10 @@ class CommandeController extends Controller
                 $nouvelleQuantite = $itemData['quantite'];
                 $item->update(['quantite' => $nouvelleQuantite]);
 
-                // Recalcul du montant total basé sur le prix unitaire
                 $nouveauTotal += ($item->prix_unitaire * $nouvelleQuantite);
             }
         }
 
-        // Mettre à jour le montant total de la commande après ajustement du client
         $commande->update(['total' => $nouveauTotal]);
 
         return redirect()->back()->with('success', 'Bon de commande et quantités ajustés avec succès.');
@@ -399,7 +342,6 @@ class CommandeController extends Controller
 
     public function show(Commande $commande)
     {
-        // Charger les relations nécessaires pour la vue du dossier
         $commande->load(['items', 'livraisons.items.commandeItem']);
 
         return view('commandes.show', compact('commande'));
