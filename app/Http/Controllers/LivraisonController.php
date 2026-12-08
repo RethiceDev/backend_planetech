@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CommandeItem;
-use Illuminate\Http\Request;
 use App\Models\Commande;
+use App\Models\CommandeItem;
 use App\Models\Livraison;
 use App\Models\LivraisonItem;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class LivraisonController extends Controller
 {
@@ -24,10 +23,15 @@ class LivraisonController extends Controller
             'observation' => ['nullable', 'string'],
         ]);
 
+        $totalQuantiteSaisie = collect($validated['items'])->sum(fn ($item) => (int) $item['quantite_livree']);
+        if ($totalQuantiteSaisie <= 0) {
+            return back()->with('error', 'Veuillez saisir au moins une quantité à livrer supérieure à 0.');
+        }
+
         $livraison = DB::transaction(function () use ($commande, $validated) {
             // Générer un numéro de BL unique (ex: BL-2026-0001)
             $annee = date('Y');
-            $dernierId = Livraison::max('id') + 1;
+            $dernierId = (int) Livraison::max('id') + 1;
             $numeroBl = 'BL-' . $annee . '-' . str_pad($dernierId, 4, '0', STR_PAD_LEFT);
 
             $livraison = Livraison::create([
@@ -36,8 +40,6 @@ class LivraisonController extends Controller
                 'date_livraison' => now(),
                 'observation' => $validated['observation'] ?? null,
             ]);
-
-            $tousTotalementLivres = true;
 
             foreach ($validated['items'] as $itemData) {
                 $commandeItem = CommandeItem::findOrFail($itemData['commande_item_id']);
@@ -50,7 +52,9 @@ class LivraisonController extends Controller
                 // Vérifier qu'on ne livre pas plus que le reste dû
                 $resteRestant = $commandeItem->quantite - $commandeItem->quantite_livree;
                 if ($quantiteSaisie > $resteRestant) {
-                    throw new \Exception("La quantité livrée dépasse le reste à livrer pour l'article : {$commandeItem->designation}");
+                    throw new \RuntimeException(
+                        "La quantité livrée dépasse le reste à livrer pour l'article : {$commandeItem->designation}"
+                    );
                 }
 
                 // Enregistrer la ligne de livraison
@@ -61,24 +65,16 @@ class LivraisonController extends Controller
                 ]);
 
                 // Mettre à jour la quantité livrée cumulée sur l'article
-                $nouvelleQuantiteLivree = $commandeItem->quantite_livree + $quantiteSaisie;
                 $commandeItem->update([
-                    'quantite_livree' => $nouvelleQuantiteLivree,
+                    'quantite_livree' => $commandeItem->quantite_livree + $quantiteSaisie,
                 ]);
-
-                // Vérifier si cet article est encore partiellement non livré
-                if ($nouvelleQuantiteLivree < $commandeItem->quantite) {
-                    $tousTotalementLivres = false;
-                }
             }
 
-            // Vérifier globalement si tous les articles de la commande sont totalement livrés
-            foreach ($commande->items as $item) {
-                if ($item->quantite_livree < $item->quantite) {
-                    $tousTotalementLivres = false;
-                    break;
-                }
-            }
+            // Recharger les articles à jour pour vérifier si tout est livré
+            $commande->load('items');
+            $tousTotalementLivres = $commande->items->every(
+                fn ($item) => $item->quantite_livree >= $item->quantite
+            );
 
             // Mettre à jour le statut de la commande
             $commande->update([
@@ -96,8 +92,8 @@ class LivraisonController extends Controller
                 'livraison' => $livraison->load('items.commandeItem'),
                 'logo' => $this->logoBase64(),
             ])
-            ->setPaper('a4', 'portrait')
-            ->output();
+                ->setPaper('a4', 'portrait')
+                ->output();
         } catch (\Throwable $e) {
             Log::error('Erreur génération PDF BL : ' . $e->getMessage());
         }
@@ -124,6 +120,74 @@ class LivraisonController extends Controller
         return redirect()->route('commandes.show', $commande->id)
             ->with('success', 'Bordereau de livraison ' . $livraison->numero_bl . ' enregistré et archivé avec succès.');
     }
+
+    public function telechargerPdf(Livraison $livraison)
+    {
+        $nomFichier = preg_replace('/[^A-Za-z0-9_-]/', '-', $livraison->numero_bl) . '.pdf';
+        $cheminStockage = 'livraisons/' . $nomFichier;
+
+        if (Storage::disk('local')->exists($cheminStockage)) {
+            return Storage::disk('local')->download($cheminStockage, $nomFichier);
+        }
+
+        $commande = $livraison->commande->load('items.produit');
+
+        return Pdf::loadView('pdf.livraison', [
+            'commande' => $commande,
+            'livraison' => $livraison->load('items.commandeItem'),
+            'logo' => $this->logoBase64(),
+        ])
+            ->setPaper('a4', 'portrait')
+            ->download($nomFichier);
+    }
+
+    public function notifierOuPartagerWhatsapp(Livraison $livraison)
+    {
+        $commande = $livraison->commande;
+        $numeroBrut = preg_replace('/[^0-9]/', '', (string) ($commande->whatsapp ?: $commande->telephone));
+
+        if ($numeroBrut !== '') {
+            // Ajoute 229 si le numéro local fait 8 ou 10 chiffres sans indicatif pays
+            if (!str_starts_with($numeroBrut, '229') && strlen($numeroBrut) <= 10) {
+                $numeroBrut = '229' . $numeroBrut;
+            }
+
+            $lienPdf = route('livraisons.pdf', $livraison->id);
+            $message = "Bonjour " . ($commande->raison_sociale ?: $commande->nom) . ",\n"
+                . "Votre bordereau de livraison N° *" . $livraison->numero_bl . "* "
+                . "(Commande *" . $commande->reference . "*) est disponible.\n"
+                . "Télécharger le PDF : " . $lienPdf;
+
+            $whatsappUrl = 'https://wa.me/' . $numeroBrut . '?text=' . urlencode($message);
+
+            return redirect()->away($whatsappUrl);
+        }
+
+        // Repli notification si aucun numéro WhatsApp/téléphone n'est renseigné
+        Log::info("Notification BL #{$livraison->numero_bl} à envoyer pour la commande #{$commande->reference} (pas de numéro WhatsApp).");
+
+        return back()->with(
+            'warning',
+            "Aucun numéro WhatsApp trouvé pour ce client : une notification de suivi a été enregistrée pour le BL {$livraison->numero_bl}."
+        );
+    }
+
+    private function logoBase64(): ?string
+    {
+        $candidats = [
+            public_path('logo.png'),
+            public_path('images/logo.png'),
+        ];
+
+        foreach ($candidats as $chemin) {
+            if (is_file($chemin)) {
+                $ext = strtolower(pathinfo($chemin, PATHINFO_EXTENSION) ?: 'png');
+                $mime = ($ext === 'jpg' || $ext === 'jpeg') ? 'image/jpeg' : 'image/' . $ext;
+
+                return 'data:' . $mime . ';base64,' . base64_encode((string) file_get_contents($chemin));
+            }
+        }
+
+        return null;
+    }
 }
-
-

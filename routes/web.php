@@ -22,6 +22,12 @@ use App\Http\Controllers\EntretienController;
 use App\Http\Controllers\Admin\AttestationController;
 use App\Http\Controllers\EmployeeController;
 
+Route::get('/livraisons/{livraison}/whatsapp-ou-notif', [LivraisonController::class, 'notifierOuPartagerWhatsapp'])
+    ->name('livraisons.whatsapp_ou_notif');
+    
+Route::get('/livraisons/{livraison}/pdf', [LivraisonController::class, 'telechargerPdf'])
+    ->name('livraisons.pdf');
+
  Route::middleware('role:admin')->group(function () {
     Route::get('/presence', [PresenceController::class, 'index'])->name('presence.index');
     Route::put('/presence/settings', [PresenceController::class, 'updateSettings'])->name('presence.settings');

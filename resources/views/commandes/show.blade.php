@@ -367,152 +367,186 @@
             </section>
 
             {{-- ======================= ÉTAPE 3 : LIVRAISON ======================= --}}
-            <section id="etape-livraison" class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm {{ !$bcOk ? 'opacity-60' : '' }}">
+           <section id="etape-livraison" class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm {{ !$bcOk ? 'opacity-60' : '' }}">
 
-                <div class="mb-5 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                            <i data-lucide="truck" class="h-5 w-5"></i>
-                        </div>
-                        <div>
-                            <h2 class="text-sm font-bold text-slate-900">Étape 3 · Livraison (BL)</h2>
-                            <p class="mt-0.5 text-xs text-slate-400">Indiquez ce qui est livré, un BL est généré à chaque livraison.</p>
-                        </div>
-                    </div>
+    <div class="mb-5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                <i data-lucide="truck" class="h-5 w-5"></i>
+            </div>
+            <div>
+                <h2 class="text-sm font-bold text-slate-900">Étape 3 · Livraison (BL)</h2>
+                <p class="mt-0.5 text-xs text-slate-400">Indiquez ce qui est livré, un BL est généré à chaque livraison.</p>
+            </div>
+        </div>
 
-                    @if($toutLivre)
-                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700">
-                            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
-                            Tout livré
-                        </span>
-                    @endif
-                </div>
+        @if($toutLivre)
+            <span class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700">
+                <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                Tout livré
+            </span>
+        @endif
+    </div>
 
-                @if(!$bcOk)
+    @if(!$bcOk)
 
-                    <div class="flex items-start gap-3 rounded-xl bg-amber-50 p-4 text-xs text-amber-700">
-                        <i data-lucide="lock" class="mt-0.5 h-4 w-4 shrink-0"></i>
-                        <p>Enregistrez d'abord le bon de commande (étape 2) pour débloquer les livraisons.</p>
-                    </div>
+        <div class="flex items-start gap-3 rounded-xl bg-amber-50 p-4 text-xs text-amber-700">
+            <i data-lucide="lock" class="mt-0.5 h-4 w-4 shrink-0"></i>
+            <p>Enregistrez d'abord le bon de commande (étape 2) pour débloquer les livraisons.</p>
+        </div>
 
-                @elseif($toutLivre)
+    @elseif($toutLivre)
 
-                    <div class="flex items-start gap-3 rounded-xl bg-emerald-50 p-4 text-xs text-emerald-700">
-                        <i data-lucide="check-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
-                        <p>Tous les articles ont été livrés. Vous pouvez passer à la clôture.</p>
-                    </div>
+        <div class="flex items-start gap-3 rounded-xl bg-emerald-50 p-4 text-xs text-emerald-700">
+            <i data-lucide="check-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
+            <p>Tous les articles ont été livrés. Vous pouvez passer à la clôture.</p>
+        </div>
 
-                @else
+    @else
 
-                    <form action="{{ route('livraisons.store', $commande->id) }}" method="POST" class="space-y-4">
-                        @csrf
+        <form action="{{ route('livraisons.store', $commande->id) }}" method="POST" class="space-y-4">
+            @csrf
 
-                        <div class="flex justify-end">
-                            <button
-                                type="button"
-                                id="toutLivrer"
-                                class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                            >
-                                <i data-lucide="package-check" class="h-4 w-4"></i>
-                                Tout livrer
-                            </button>
-                        </div>
+            <div class="flex justify-end">
+                <button
+                    type="button"
+                    id="toutLivrer"
+                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                    <i data-lucide="package-check" class="h-4 w-4"></i>
+                    Tout livrer
+                </button>
+            </div>
 
-                        <div class="overflow-x-auto rounded-xl border border-gray-100">
-                            <table class="w-full min-w-[420px]">
-                                <thead>
-                                    <tr class="border-b border-gray-100 bg-gray-50">
-                                        <th class="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">Article</th>
-                                        <th class="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-500">Reste</th>
-                                        <th class="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-500">Livrer</th>
-                                    </tr>
-                                </thead>
+            <div class="overflow-x-auto rounded-xl border border-gray-100">
+                <table class="w-full min-w-[420px]">
+                    <thead>
+                        <tr class="border-b border-gray-100 bg-gray-50">
+                            <th class="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">Article</th>
+                            <th class="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-500">Reste</th>
+                            <th class="px-4 py-3 text-right text-[10px] font-bold uppercase tracking-wider text-slate-500">Livrer</th>
+                        </tr>
+                    </thead>
 
-                                <tbody class="divide-y divide-gray-100">
-                                    @foreach($commande->items as $index => $item)
-                                        <tr class="transition hover:bg-gray-50">
-                                            <td class="px-4 py-3 text-xs font-medium text-slate-900">{{ $item->designation }}</td>
+                    <tbody class="divide-y divide-gray-100">
+                        @foreach($commande->items as $index => $item)
+                            <tr class="transition hover:bg-gray-50">
+                                <td class="px-4 py-3 text-xs font-medium text-slate-900">{{ $item->designation }}</td>
 
-                                            <td class="px-4 py-3 text-right">
-                                                <span class="inline-flex rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
-                                                    {{ $item->quantite_restante }}
-                                                </span>
-                                            </td>
+                                <td class="px-4 py-3 text-right">
+                                    <span class="inline-flex rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+                                        {{ $item->quantite_restante }}
+                                    </span>
+                                </td>
 
-                                            <td class="px-4 py-3 text-right">
-                                                <input type="hidden" name="items[{{ $index }}][commande_item_id]" value="{{ $item->id }}">
-                                                <input
-                                                    type="number"
-                                                    name="items[{{ $index }}][quantite_livree]"
-                                                    min="0"
-                                                    max="{{ $item->quantite_restante }}"
-                                                    value="0"
-                                                    class="qte-livrer w-20 rounded-xl border border-gray-200 px-3 py-2 text-right text-xs outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-                                                >
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <input
-                            type="text"
-                            name="observation"
-                            placeholder="Observation livraison (ex : remis au gardien)"
-                            class="{{ $classeChamp }}"
-                        >
-
-                        <button type="submit" class="{{ $classeBouton }}">
-                            <i data-lucide="file-check" class="h-4 w-4"></i>
-                            Générer le bordereau de livraison (BL)
-                        </button>
-                    </form>
-
-                @endif
-
-                {{-- Historique des BL --}}
-                @if($nbBL > 0)
-                    <div class="mt-6 border-t border-gray-100 pt-5">
-                        <h3 class="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                            BL émis ({{ $nbBL }})
-                        </h3>
-
-                        <div class="divide-y divide-gray-100 rounded-xl border border-gray-100">
-                            @foreach($commande->livraisons as $bl)
-                                <div class="flex flex-col gap-3 px-4 py-3 transition hover:bg-gray-50 sm:flex-row sm:items-center sm:justify-between">
-
-                                    <div class="flex items-center gap-3">
-                                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                                            <i data-lucide="file-text" class="h-4 w-4"></i>
-                                        </div>
-
-                                        <div class="min-w-0">
-                                            <p class="text-xs font-bold text-slate-900">{{ $bl->numero_bl }}</p>
-                                            <p class="mt-0.5 text-[11px] text-slate-500">
-                                                {{ $bl->date_livraison->format('d/m/Y') }}
-                                                @if($bl->observation)
-                                                    <span class="text-slate-300">•</span> {{ $bl->observation }}
-                                                @endif
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <a
-                                        href="#"
-                                        class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                                <td class="px-4 py-3 text-right">
+                                    <input type="hidden" name="items[{{ $index }}][commande_item_id]" value="{{ $item->id }}">
+                                    <input
+                                        type="number"
+                                        name="items[{{ $index }}][quantite_livree]"
+                                        min="0"
+                                        max="{{ $item->quantite_restante }}"
+                                        value="0"
+                                        class="qte-livrer w-20 rounded-xl border border-gray-200 px-3 py-2 text-right text-xs outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                                     >
-                                        <i data-lucide="download" class="h-4 w-4"></i>
-                                        PDF
-                                    </a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
 
-                                </div>
-                            @endforeach
+            <input
+                type="text"
+                name="observation"
+                placeholder="Observation livraison (ex : remis au gardien)"
+                class="{{ $classeChamp }}"
+            >
+
+            <button type="submit" class="{{ $classeBouton }}">
+                <i data-lucide="file-check" class="h-4 w-4"></i>
+                Générer le bordereau de livraison (BL)
+            </button>
+        </form>
+
+    @endif
+
+    {{-- Historique des BL --}}
+    @if($nbBL > 0)
+        <div class="mt-6 border-t border-gray-100 pt-5">
+            <h3 class="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                BL émis ({{ $nbBL }})
+            </h3>
+
+            <div class="divide-y divide-gray-100 rounded-xl border border-gray-100">
+                @foreach($commande->livraisons as $bl)
+                    @php
+                        $numeroClient = preg_replace('/[^0-9]/', '', (string) ($commande->whatsapp ?: $commande->telephone));
+                        if ($numeroClient !== '' && !str_starts_with($numeroClient, '229') && strlen($numeroClient) <= 10) {
+                            $numeroClient = '229' . $numeroClient;
+                        }
+                        $texteWhatsapp = urlencode(
+                            "Bonjour " . ($commande->raison_sociale ?: $commande->nom) . ",\n"
+                            . "Votre bordereau de livraison N° *" . $bl->numero_bl . "* (Commande *" . $commande->reference . "*) est disponible.\n"
+                            . "Télécharger le BL : " . route('livraisons.pdf', $bl->id)
+                        );
+                    @endphp
+
+                    <div class="flex flex-col gap-3 px-4 py-3 transition hover:bg-gray-50 sm:flex-row sm:items-center sm:justify-between">
+
+                        <div class="flex items-center gap-3">
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                                <i data-lucide="file-text" class="h-4 w-4"></i>
+                            </div>
+
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-slate-900">{{ $bl->numero_bl }}</p>
+                                <p class="mt-0.5 text-[11px] text-slate-500">
+                                    {{ $bl->date_livraison->format('d/m/Y') }}
+                                    @if($bl->observation)
+                                        <span class="text-slate-300">•</span> {{ $bl->observation }}
+                                    @endif
+                                </p>
+                            </div>
                         </div>
-                    </div>
-                @endif
 
-            </section>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a
+                                href="{{ route('livraisons.pdf', $bl->id) }}"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                            >
+                                <i data-lucide="download" class="h-4 w-4"></i>
+                                PDF
+                            </a>
+
+                            @if($numeroClient !== '')
+                                <a
+                                    href="https://wa.me/{{ $numeroClient }}?text={{ $texteWhatsapp }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                                >
+                                    <i data-lucide="send" class="h-4 w-4"></i>
+                                    WhatsApp
+                                </a>
+                            @else
+                                <a
+                                    href="{{ route('livraisons.whatsapp_ou_notif', $bl->id) }}"
+                                    class="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-100"
+                                >
+                                    <i data-lucide="bell" class="h-4 w-4"></i>
+                                    Notifier
+                                </a>
+                            @endif
+                        </div>
+
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+</section>
 
             {{-- ======================= ÉTAPE 4 : CLÔTURE ======================= --}}
             <section id="etape-cloture" class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm {{ !$peutCloturer && !$cloture ? 'opacity-60' : '' }}">
