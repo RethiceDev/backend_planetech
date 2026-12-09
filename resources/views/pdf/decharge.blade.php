@@ -95,6 +95,9 @@ if (trim((string) $decharge->fournisseur_entreprise) !== '') {
     $partieDroite = $decharge->type === 'materiel'
         ? ($decharge->fournisseur_entreprise ?: 'le fournisseur')
         : 'PLANETECH SARL';
+$delaiMed = (int) config('decharge.delai_mise_en_demeure', 7);
+$penalite = config('decharge.penalite_retard'); // facultatif, ex. : "1 % du montant par mois de retard"
+
 @endphp
 <!DOCTYPE html>
 <html lang="fr">
@@ -125,6 +128,8 @@ if (trim((string) $decharge->fournisseur_entreprise) !== '') {
         table.list td { border: 1px solid #cbd5e1; padding: 6px; font-size: 10.5px; }
 
         .engagement-paiement { border-left: 3px solid #1b4d3e; background: #f8fafc; padding: 8px 12px; margin: 10px 0 12px; }
+        .engagement-paiement ol { margin: 4px 0 0; padding-left: 18px; }
+        .engagement-paiement li { margin-bottom: 4px; text-align: justify; }
 
         .conclusion { margin-top: 16px; }
 
@@ -198,11 +203,45 @@ if (trim((string) $decharge->fournisseur_entreprise) !== '') {
             au titre de : <strong>{{ $decharge->motif }}</strong>.
         </p>
 
-        <p class="texte">
-            Je m'engage à affecter cette somme exclusivement à l'usage pour lequel elle m'a été remise,
-            et à en justifier l'emploi auprès de PLANETECH SARL sur simple demande, pièces à l'appui.
-            Tout reliquat éventuel devra lui être restitué dans les meilleurs délais.
-        </p>
+        @if($decharge->date_livraison || $decharge->date_justificatifs)
+    <p class="texte">
+        Je m'engage à affecter cette somme exclusivement à l'usage pour lequel elle m'a été remise,
+        et à respecter les engagements suivants :
+    </p>
+
+    <div class="engagement-paiement">
+        <p class="texte"><strong>Engagements de livraison et de justification</strong></p>
+        <ol>
+            @if($decharge->date_livraison)
+                <li>
+                    Livrer à PLANETECH SARL, au plus tard le
+                    <strong>{{ $decharge->date_livraison->locale('fr')->translatedFormat('j F Y') }}</strong>,
+                    le bien, la prestation ou le résultat attendu au titre de : {{ $decharge->motif }}.
+                </li>
+            @endif
+            @if($decharge->date_justificatifs)
+                <li>
+                    Remettre à PLANETECH SARL, au plus tard le
+                    <strong>{{ $decharge->date_justificatifs->locale('fr')->translatedFormat('j F Y') }}</strong>,
+                    les justificatifs de l'emploi des fonds (factures, bordereaux de livraison, reçus)
+                    et lui restituer tout reliquat à cette même date.
+                </li>
+            @endif
+            <li>
+                À défaut de livraison ou de justification à ces dates, sauf report accordé par écrit par
+                PLANETECH SARL, et après une mise en demeure restée sans effet pendant {{ $delaiMed }} jours,
+                restituer l'intégralité des sommes reçues ou non justifiées.
+            </li>
+        </ol>
+    </div>
+@else
+    {{-- Sans engagement : texte d'origine --}}
+    <p class="texte">
+        Je m'engage à affecter cette somme exclusivement à l'usage pour lequel elle m'a été remise,
+        et à en justifier l'emploi auprès de PLANETECH SARL sur simple demande, pièces à l'appui.
+        Tout reliquat éventuel devra lui être restitué dans les meilleurs délais.
+    </p>
+@endif
 
         <p class="texte">
             En conséquence, <strong>PLANETECH SARL est déchargée de toute obligation de remise</strong>
@@ -257,12 +296,62 @@ if (trim((string) $decharge->fournisseur_entreprise) !== '') {
         </p>
     @endif
 
+    @if($decharge->echeances->isNotEmpty())
+    @php $debiteurTxt = $societeMateriel ?: 'le déclarant'; @endphp
+
+    <div class="engagement-paiement">
+        <p class="texte">
+            <strong>Engagement de paiement.</strong>
+            Pour le règlement de {{ $pluriel ? 'ces matériels' : 'ce matériel' }}, {!! $debiteurTxt !!}
+            s'engage à payer à {{ $partieDroite }} la somme totale de
+            <strong>{{ number_format((float) $decharge->echeances->sum('montant'), 0, ',', ' ') }} FCFA</strong>
+            selon l'échéancier suivant :
+        </p>
+
+        <table class="list">
+            <thead>
+                <tr>
+                    <th width="40">N°</th>
+                    <th>Date d'échéance</th>
+                    <th style="text-align:right;">Montant (FCFA)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($decharge->echeances as $k => $ech)
+                    <tr>
+                        <td style="text-align:center;">{{ $k + 1 }}</td>
+                        <td>{{ $ech->date_echeance->locale('fr')->translatedFormat('j F Y') }}</td>
+                        <td style="text-align:right;">{{ number_format((float) $ech->montant, 0, ',', ' ') }}</td>
+                    </tr>
+                @endforeach
+                <tr>
+                    <td colspan="2"><strong>Total</strong></td>
+                    <td style="text-align:right;"><strong>{{ number_format((float) $decharge->echeances->sum('montant'), 0, ',', ' ') }}</strong></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <ol>
+            <li>Chaque échéance est payable au plus tard à la date indiquée, sans autre avis ni rappel.</li>
+            <li>
+                À défaut de paiement à une échéance, et après une mise en demeure écrite restée sans effet pendant
+                {{ $delaiMed }} jours, la totalité du solde restant dû devient immédiatement exigible.
+            </li>
+            @if(!empty($penalite))
+                <li>Tout retard de paiement donne lieu à une pénalité de {{ $penalite }}.</li>
+            @endif
+            <li>Chaque paiement fait l'objet d'un reçu daté et signé par la partie qui le reçoit.</li>
+        </ol>
+    </div>
+@else
+    {{-- Anciennes décharges (sans échéancier) --}}
     <p class="texte engagement-paiement">
         <strong>Engagement de paiement :</strong> Les parties conviennent que le règlement des sommes dues au titre
         {{ $pluriel ? 'des matériels et/ou documents listés' : 'du matériel ou document listé' }} ci-dessus
         interviendra selon les modalités et échéances convenues entre elles, sous réserve de conformité
         et de validation des pièces justificatives correspondantes.
     </p>
+@endif
 
     <p class="texte">
         @if($societeMateriel)

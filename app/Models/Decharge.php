@@ -30,12 +30,19 @@ class Decharge extends Model
         'montant_total',
         'description',
         'signature_data',
+
+        // Engagements
+        'date_livraison',
+        'date_justificatifs',
+        'engagement_notes',
     ];
 
     protected function casts(): array
     {
         return [
             'somme' => 'decimal:2',
+            'date_livraison' => 'date',
+            'date_justificatifs' => 'date',
         ];
     }
 
@@ -58,5 +65,10 @@ class Decharge extends Model
     public function items(): HasMany
     {
         return $this->hasMany(DechargeItem::class);
+    }
+
+    public function echeances(): HasMany
+    {
+        return $this->hasMany(DechargeEcheance::class)->orderBy('ordre');
     }
 }

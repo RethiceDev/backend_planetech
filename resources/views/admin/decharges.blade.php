@@ -411,6 +411,33 @@
                                 </span>
                             </p>
 
+                            <div id="engagement-argent" class="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-4">
+                                <h3 class="text-sm font-bold text-slate-800">
+                                    Engagement de livraison
+                                    <span class="font-normal text-slate-400">(facultatif)</span>
+                                </h3>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="min-w-0">
+            <label for="date_livraison" class="block text-xs font-semibold text-slate-600 mb-1.5">
+                Date limite de livraison
+            </label>
+            <input type="date" id="date_livraison" name="date_livraison"
+                   value="{{ old('date_livraison') }}"
+                   class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm">
+        </div>
+
+        <div class="min-w-0">
+            <label for="date_justificatifs" class="block text-xs font-semibold text-slate-600 mb-1.5">
+                Date limite des justificatifs et du reliquat
+            </label>
+            <input type="date" id="date_justificatifs" name="date_justificatifs"
+                   value="{{ old('date_justificatifs') }}"
+                   class="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm">
+        </div>
+    </div>
+</div>
+
                         </div>
 
                         {{-- SECTION MATÉRIEL ET DOCUMENTS --}}
@@ -648,8 +675,58 @@
     >
 </div>
 
-                            </div>
+@php
+    $oldEch = old('echeances');
+    if (empty($oldEch)) {
+        $oldEch = [['date' => '', 'montant' => '']];
+    }
+    $nextEch = (int) collect($oldEch)->keys()->max() + 1;
+@endphp
 
+<div class="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h3 class="text-sm font-bold text-slate-800">
+                Engagement de paiement : échéancier
+                <span class="font-normal text-slate-400">(facultatif)</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+                Laissez vide s'il n'y a pas d'échéancier. S'il est renseigné, son total doit être égal au montant à régler.
+            </p>
+        </div>
+
+        <button type="button" id="add-echeance-btn"
+                class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-100 hover:bg-blue-200 text-blue-800 text-xs font-semibold rounded-lg transition-all">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Ajouter une échéance
+        </button>
+    </div>
+
+    <div id="echeances-container" class="space-y-2">
+        @foreach($oldEch as $i => $e)
+            <div class="echeance-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                <div class="sm:col-span-5 min-w-0">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Date d'échéance</label>
+                    <input type="date" name="echeances[{{ $i }}][date]" value="{{ $e['date'] ?? '' }}"
+                           class="w-full min-w-0 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm">
+                </div>
+                <div class="sm:col-span-5 min-w-0">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Montant (FCFA)</label>
+                    <input type="number" name="echeances[{{ $i }}][montant]" value="{{ $e['montant'] ?? '' }}"
+                           min="0" step="0.01"
+                           class="echeance-montant w-full min-w-0 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm">
+                </div>
+                <div class="sm:col-span-2 flex justify-end">
+                    <button type="button" class="remove-echeance p-2.5 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg text-xs font-semibold" title="Supprimer">✕</button>
+                </div>
+            </div>
+        @endforeach
+    </div>
+
+    <p id="echeances-resume" class="text-xs font-semibold text-slate-500"></p>
+</div>
+
+                            </div>
                         </div>
 
                         {{-- SECTION RESPONSABILITÉ --}}
@@ -979,6 +1056,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         });
 
+        majEngagementArgent();
+
         if (window.lucide) {
             lucide.createIcons();
         }
@@ -1172,6 +1251,92 @@ document.addEventListener('DOMContentLoaded', function () {
 document.getElementById('montant_total')?.addEventListener('input', function () {
     this.dataset.manuel = this.value === '' ? '0' : '1';
 });
+
+// 3-bis. ENGAGEMENT : SALAIRE (pas de dates de livraison)
+
+function majEngagementArgent() {
+    const bloc = document.getElementById('engagement-argent');
+    const motif = document.getElementById('motif');
+    const type = document.querySelector('input[name="type"]:checked')?.value;
+
+    if (!bloc || !motif || type !== 'argent') return;
+
+    const m = motif.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const salaire = /salaire|paie|paye|remuneration|solde de tout compte/.test(m);
+
+    // Salaire : tout le bloc (titre compris) disparaît et ses champs ne sont pas envoyés
+    bloc.hidden = salaire;
+    bloc.querySelectorAll('input').forEach(function (f) {
+        f.disabled = salaire;
+    });
+}
+
+document.getElementById('motif')?.addEventListener('input', majEngagementArgent);
+majEngagementArgent();
+
+// 3-ter. ENGAGEMENT : ÉCHÉANCIER DE PAIEMENT
+
+const echContainer = document.getElementById('echeances-container');
+let echIndex = {{ $nextEch }};
+
+document.getElementById('add-echeance-btn')?.addEventListener('click', function () {
+    const i = echIndex++;
+    const row = document.createElement('div');
+    row.className = 'echeance-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-end';
+    row.innerHTML = `
+        <div class="sm:col-span-5 min-w-0">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Date d'échéance</label>
+            <input type="date" name="echeances[${i}][date]"
+                   class="w-full min-w-0 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm">
+        </div>
+        <div class="sm:col-span-5 min-w-0">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Montant (FCFA)</label>
+            <input type="number" name="echeances[${i}][montant]" min="0" step="0.01"
+                   class="echeance-montant w-full min-w-0 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm">
+        </div>
+        <div class="sm:col-span-2 flex justify-end">
+            <button type="button" class="remove-echeance p-2.5 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg text-xs font-semibold" title="Supprimer">✕</button>
+        </div>`;
+    echContainer.appendChild(row);
+    majResume();
+});
+
+echContainer?.addEventListener('click', function (e) {
+    const btn = e.target.closest('.remove-echeance');
+    if (!btn) return;
+    if (echContainer.querySelectorAll('.echeance-row').length > 1) {
+        btn.closest('.echeance-row').remove();
+        majResume();
+    }
+});
+
+function majResume() {
+    const resume = document.getElementById('echeances-resume');
+    if (!resume) return;
+
+    let total = 0;
+    document.querySelectorAll('.echeance-montant').forEach(function (i) { total += parseFloat(i.value) || 0; });
+
+    if (total === 0) {
+    resume.textContent = '';
+    return;
+}
+
+    let ref = parseFloat(document.getElementById('montant_total')?.value);
+    if (isNaN(ref)) {
+        ref = 0;
+        document.querySelectorAll('#materiels-container .prix-global').forEach(function (i) { ref += parseFloat(i.value) || 0; });
+    }
+
+    const fmt = function (n) { return n.toLocaleString('fr-FR'); };
+    const ok = ref > 0 && Math.abs(total - ref) < 0.01;
+
+    resume.textContent = 'Total des échéances : ' + fmt(total) + ' FCFA / Montant à régler : ' + fmt(ref) + ' FCFA';
+    resume.className = 'text-xs font-semibold ' + (ok ? 'text-emerald-700' : 'text-rose-600');
+}
+
+document.addEventListener('input', majResume);
+majResume();
 
     // 4. ENVOI DU FORMULAIRE : empêcher les doubles soumissions
 
