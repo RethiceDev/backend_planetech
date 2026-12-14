@@ -87,40 +87,63 @@ class ProduitController extends Controller
                 ->first();
         }
 
-        // 3. Recherche par correspondance de mots du slug (ex: acer-aspire-3-laptop-15-6-cotonou)
+        // 3. Recherche par correspondance de mots du slug 
+        // 3. Recherche multi-critères par mots significatifs
         if (!$produit) {
             $sansVille = preg_replace('/-cotonou$/', '', $cible);
-            $mots = array_values(array_filter(
-                explode('-', $sansVille),
-                fn ($m) => strlen($m) >= 2 && !ctype_digit($m)
-            ));
+            $motsVides = [
+                'le', 'la', 'les', 'de', 'des', 'du', 'et', 'ou', 'vers',
+                'pour', 'sur', 'avec', 'sans', 'en', 'au', 'aux', 'un', 'une', 'a'
+            ];
+
+            $mots = array_values(array_unique(array_filter(
+                preg_split('/[^a-z0-9]+/', $sansVille) ?: [],
+                fn ($m) => strlen($m) >= 2 && !in_array($m, $motsVides, true)
+            )));
 
             if (!empty($mots)) {
-                $query = Product::with(['sousCategorie.category']);
-                foreach (array_slice($mots, 0, 5) as $mot) {
-                    $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $mot) . '%';
-                    $query->where('name', 'like', $like);
-                }
+                $candidats = Product::with(['sousCategorie.category'])
+                    ->where(function ($q) use ($mots) {
+                        foreach (array_slice($mots, 0, 8) as $mot) {
+                            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $mot) . '%';
+                            $q->orWhere('name', 'like', $like)
+                              ->orWhere('description', 'like', $like);
+                        }
+                    })
+                    ->limit(150)
+                    ->get();
 
-                $candidats = $query->limit(25)->get();
+                $minMatches = count($mots) >= 2 ? 2 : 1;
 
-                $produit = $candidats->first(function ($item) use ($cible) {
-                    $slugItem = $this->genererSlugBackend($item);
-                    return $slugItem === $cible || str_contains($slugItem, preg_replace('/-cotonou$/', '', $cible));
-                }) ?? $candidats->first();
+                $classes = $candidats
+                    ->map(function ($item) use ($cible, $mots) {
+                        $slugItem = $this->genererSlugBackend($item);
+                        $nameNorm = strtolower(Str::ascii((string) ($item->name ?? '')));
+                        $descNorm = strtolower(Str::ascii((string) ($item->description ?? '')));
+
+                        $matches = 0;
+                        foreach ($mots as $mot) {
+                            if (str_contains($nameNorm, $mot)) {
+                                $matches += 2;
+                            } elseif (str_contains($descNorm, $mot)) {
+                                $matches += 1;
+                            }
+                        }
+
+                        $score = $slugItem === $cible ? 10000 : $matches * 10;
+
+                        return [
+                            'item' => $item,
+                            'score' => $score,
+                            'matches' => $matches,
+                        ];
+                    })
+                    ->filter(fn ($row) => $row['score'] >= 10000 || $row['matches'] >= $minMatches * 2 || ($minMatches === 1 && $row['matches'] >= 1))
+                    ->sortByDesc('score');
+
+                $produit = optional($classes->first())['item'];
             }
         }
-
-        if (!$produit) {
-            return response()->json([
-                'message' => 'Produit introuvable',
-            ], 404);
-        }
-
-        return response()->json([
-            'data' => $produit,
-        ]);
-    }
 
     private function genererSlugBackend(Product $produit): string
     {
