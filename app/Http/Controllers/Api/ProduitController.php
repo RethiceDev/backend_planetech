@@ -87,7 +87,6 @@ class ProduitController extends Controller
                 ->first();
         }
 
-        // 3. Recherche par correspondance de mots du slug 
         // 3. Recherche multi-critères par mots significatifs
         if (!$produit) {
             $sansVille = preg_replace('/-cotonou$/', '', $cible);
@@ -144,6 +143,13 @@ class ProduitController extends Controller
                 $produit = optional($classes->first())['item'];
             }
         }
+
+        if (!$produit) {
+            return response()->json(['message' => 'Produit introuvable'], 404);
+        }
+
+        return response()->json(['data' => $produit]);
+    }
 
     private function genererSlugBackend(Product $produit): string
     {
