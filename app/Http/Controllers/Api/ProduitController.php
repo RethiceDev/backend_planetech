@@ -71,85 +71,89 @@ class ProduitController extends Controller
      * GET /api/produits/{identifiant}
      */
     public function show(string $identifiant)
-    {
-        $cible = strtolower(trim(urldecode($identifiant)));
-        $produit = null;
+{
+    $cible = strtolower(trim(urldecode($identifiant)));
+    $produit = null;
 
-        // 1. Si l'identifiant est uniquement numérique (ex: 12)
-        if (ctype_digit($cible)) {
-            $produit = Product::with(['sousCategorie.category'])->find((int) $cible);
-        }
+    // 1. Recherche par ID numérique
+    if (ctype_digit($cible)) {
+        $produit = Product::with(['sousCategorie.category'])->find((int) $cible);
+    }
 
-        // 2. Si la table products possède une colonne slug
-        if (!$produit && Schema::hasColumn('products', 'slug')) {
-            $produit = Product::with(['sousCategorie.category'])
-                ->where('slug', $cible)
-                ->first();
-        }
+    // 2. Recherche exacte par colonne slug
+    if (!$produit && Schema::hasColumn('products', 'slug')) {
+        $produit = Product::with(['sousCategorie.category'])
+            ->where('slug', $cible)
+            ->first();
+    }
 
-        // 3. Recherche multi-critères par mots significatifs
-        if (!$produit) {
-            $sansVille = preg_replace('/-cotonou$/', '', $cible);
-            $motsVides = [
-                'le', 'la', 'les', 'de', 'des', 'du', 'et', 'ou', 'vers',
-                'pour', 'sur', 'avec', 'sans', 'en', 'au', 'aux', 'un', 'une', 'a'
-            ];
+    // 3. Recherche secours uniquement si ni ID ni slug exact n'a correspondu
+    if (!$produit) {
+        $sansVille = preg_replace('/-cotonou$/', '', $cible);
+        $motsVides = [
+            'le', 'la', 'les', 'de', 'des', 'du', 'et', 'ou', 'vers',
+            'pour', 'sur', 'avec', 'sans', 'en', 'au', 'aux', 'un', 'une', 'a',
+            'video', 'projecteur', 'ecran', 'hd', 'adaptateur', 'cable'
+        ];
 
-            $mots = array_values(array_unique(array_filter(
-                preg_split('/[^a-z0-9]+/', $sansVille) ?: [],
-                fn ($m) => strlen($m) >= 2 && !in_array($m, $motsVides, true)
-            )));
+        $mots = array_values(array_unique(array_filter(
+            preg_split('/[^a-z0-9]+/', $sansVille) ?: [],
+            fn ($m) => strlen($m) >= 2 && !in_array($m, $motsVides, true)
+        )));
 
-            if (!empty($mots)) {
-                $candidats = Product::with(['sousCategorie.category'])
-                    ->where(function ($q) use ($mots) {
-                        foreach (array_slice($mots, 0, 8) as $mot) {
-                            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $mot) . '%';
-                            $q->orWhere('name', 'like', $like)
-                              ->orWhere('description', 'like', $like);
+        if (!empty($mots)) {
+            $candidats = Product::with(['sousCategorie.category'])
+                ->where(function ($q) use ($mots) {
+                    foreach (array_slice($mots, 0, 8) as $mot) {
+                        $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $mot) . '%';
+                        $q->orWhere('name', 'like', $like);
+                    }
+                })
+                ->get();
+
+            $classes = $candidats
+                ->map(function ($item) use ($cible, $mots) {
+                    $nameNorm = strtolower(Str::ascii((string) ($item->name ?? '')));
+                    $slugDb = strtolower((string) ($item->slug ?? ''));
+
+                    $matches = 0;
+                    foreach ($mots as $mot) {
+                        if (str_contains($nameNorm, $mot)) {
+                            $matches += 1;
                         }
-                    })
-                    ->limit(150)
-                    ->get();
+                    }
 
-                $minMatches = count($mots) >= 2 ? 2 : 1;
+                    $exactSlug = ($slugDb !== '' && $slugDb === $cible) || ($this->genererSlugBackend($item) === $cible);
+                    $score = $exactSlug ? 10000 : ($matches * 20);
 
-                $classes = $candidats
-                    ->map(function ($item) use ($cible, $mots) {
-                        $slugItem = $this->genererSlugBackend($item);
-                        $nameNorm = strtolower(Str::ascii((string) ($item->name ?? '')));
-                        $descNorm = strtolower(Str::ascii((string) ($item->description ?? '')));
+                    return [
+                        'item' => $item,
+                        'score' => $score,
+                        'matches' => $matches,
+                    ];
+                })
+                ->filter(fn ($row) => $row['score'] >= 10000 || $row['matches'] >= min(2, count($mots)))
+                ->sortByDesc('score')
+                ->values();
 
-                        $matches = 0;
-                        foreach ($mots as $mot) {
-                            if (str_contains($nameNorm, $mot)) {
-                                $matches += 2;
-                            } elseif (str_contains($descNorm, $mot)) {
-                                $matches += 1;
-                            }
-                        }
+            // Évite de renvoyer un faux positif si les 2 premiers candidats sont à égalité parfaite
+            if ($classes->isNotEmpty()) {
+                $premier = $classes->first();
+                $deuxieme = $classes->get(1);
 
-                        $score = $slugItem === $cible ? 10000 : $matches * 10;
-
-                        return [
-                            'item' => $item,
-                            'score' => $score,
-                            'matches' => $matches,
-                        ];
-                    })
-                    ->filter(fn ($row) => $row['score'] >= 10000 || $row['matches'] >= $minMatches * 2 || ($minMatches === 1 && $row['matches'] >= 1))
-                    ->sortByDesc('score');
-
-                $produit = optional($classes->first())['item'];
+                if ($premier['score'] >= 10000 || !$deuxieme || $premier['score'] > $deuxieme['score']) {
+                    $produit = $premier['item'];
+                }
             }
         }
-
-        if (!$produit) {
-            return response()->json(['message' => 'Produit introuvable'], 404);
-        }
-
-        return response()->json(['data' => $produit]);
     }
+
+    if (!$produit) {
+        return response()->json(['message' => 'Produit introuvable'], 404);
+    }
+
+    return response()->json(['data' => $produit]);
+}
 
     private function genererSlugBackend(Product $produit): string
     {
